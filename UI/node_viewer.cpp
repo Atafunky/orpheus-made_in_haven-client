@@ -172,10 +172,9 @@ struct DemoState
   // startup; if it cannot be loaded, the original blueprint demo remains
   // available.
   GraphMode graphMode = GraphMode::BlueprintDemo;
-  statescript::Database statescriptDatabase;
   statescript::GraphViewModel graphModel;
   statescript::DebugSession debugSession;
-  int statescriptGraphIndex = 11;    // position in Database::graphs
+  int statescriptGraphIndex = 11;    // compatibility mirror for the view
   bool statescriptLayoutPending = false;
   std::vector<ed::NodeId> statescriptNodeIds;    // same order as Graph::nodes
   std::vector<StatescriptGroup> statescriptGroups;
@@ -205,13 +204,7 @@ int GetNextId() { return g_nv.nextId++; }
 
 statescript::Graph *CurrentStatescriptGraph()
 {
-  statescript::Database &database = g_nv.statescriptDatabase;
-  if(!database.loaded || g_nv.statescriptGraphIndex < 0 ||
-     g_nv.statescriptGraphIndex >= static_cast<int>(database.graphs.size()))
-    return nullptr;
-  if(!statescript::EnsureGraphLoaded(database, g_nv.statescriptGraphIndex))
-    return nullptr;
-  return &database.graphs[static_cast<size_t>(g_nv.statescriptGraphIndex)];
+  return g_nv.graphModel.current_graph();
 }
 
 // =============================================================================
@@ -1445,7 +1438,7 @@ bool MatchGraphFilter(const statescript::Graph &graph, int arrayIndex, const std
 
 void DrawGraphSelector()
 {
-  const statescript::Database &database = g_nv.statescriptDatabase;
+  const statescript::Database &database = g_nv.graphModel.database();
   if(!database.loaded || database.graphs.empty())
     return;
 
@@ -1523,8 +1516,8 @@ Node *FindStatescriptNodeByInput()
 
 void DrawToolbar()
 {
-  const bool statescriptAvailable = g_nv.statescriptDatabase.loaded &&
-                                    !g_nv.statescriptDatabase.graphs.empty();
+  const bool statescriptAvailable = g_nv.graphModel.database().loaded &&
+                                    !g_nv.graphModel.database().graphs.empty();
 
   ImGui::TextDisabled("Statescript 路 game_graphs");
   if(statescriptAvailable)
@@ -1556,29 +1549,29 @@ void DrawToolbar()
   {
     const int previousArray = g_nv.statescriptGraphIndex;
     int previousIndex = -1;
-    const statescript::Database &oldDatabase = g_nv.statescriptDatabase;
+    const statescript::Database &oldDatabase = g_nv.graphModel.database();
     if(oldDatabase.loaded && previousArray >= 0 &&
        previousArray < static_cast<int>(oldDatabase.graphs.size()))
       previousIndex = oldDatabase.graphs[static_cast<size_t>(previousArray)].index;
 
     statescript::Database database;
-    if(LoadStatescriptDatabase(g_nv.statescriptDatabase.path, database))
+    if(LoadStatescriptDatabase(g_nv.graphModel.database().path, database))
     {
-      g_nv.statescriptDatabase = std::move(database);
+      g_nv.graphModel.database() = std::move(database);
 
       int next = previousArray;
       if(previousIndex >= 0)
       {
-        for(int i = 0; i < static_cast<int>(g_nv.statescriptDatabase.graphs.size()); ++i)
+        for(int i = 0; i < static_cast<int>(g_nv.graphModel.database().graphs.size()); ++i)
         {
-          if(g_nv.statescriptDatabase.graphs[static_cast<size_t>(i)].index == previousIndex)
+          if(g_nv.graphModel.database().graphs[static_cast<size_t>(i)].index == previousIndex)
           {
             next = i;
             break;
           }
         }
       }
-      if(next < 0 || next >= static_cast<int>(g_nv.statescriptDatabase.graphs.size()))
+      if(next < 0 || next >= static_cast<int>(g_nv.graphModel.database().graphs.size()))
         next = 0;
 
       g_nv.statescriptGraphIndex = next;
@@ -1588,7 +1581,7 @@ void DrawToolbar()
     }
     else
     {
-      g_nv.statescriptDatabase.error = database.error;
+      g_nv.graphModel.database().error = database.error;
     }
   }
 
@@ -1638,21 +1631,21 @@ void DrawToolbar()
         static_cast<int>(graph.links.size()), graph.socketCount, graph.containerCount,
         graph.isRoot ? "  路  root" : "");
 
-    const statescript::Database &database = g_nv.statescriptDatabase;
+    const statescript::Database &database = g_nv.graphModel.database();
     ImGui::TextDisabled("%s  路  %d graphs (%d loaded), %d nodes, %d sockets loaded",
                         database.path.c_str(), database.graphCount,
                         database.loadedGraphCount, database.totalNodes,
                         database.totalSockets);
   }
 
-  if(!g_nv.statescriptDatabase.error.empty())
+  if(!g_nv.graphModel.database().error.empty())
     ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.45f, 1.0f), "game_graphs: %s",
-                       g_nv.statescriptDatabase.error.c_str());
+                       g_nv.graphModel.database().error.c_str());
 
-  if(g_nv.statescriptDatabase.loaded && !g_nv.statescriptDatabase.schemaLoaded &&
-     !g_nv.statescriptDatabase.schemaError.empty())
+  if(g_nv.graphModel.database().loaded && !g_nv.graphModel.database().schemaLoaded &&
+     !g_nv.graphModel.database().schemaError.empty())
     ImGui::TextColored(ImVec4(1.0f, 0.80f, 0.30f, 1.0f), "stu schema: %s",
-                       g_nv.statescriptDatabase.schemaError.c_str());
+                       g_nv.graphModel.database().schemaError.c_str());
 }
 
 // The result of QueryNewLink is always a start pin and an end pin; the example
@@ -2541,7 +2534,7 @@ void Init()
   if(g_nv.editor)
     DestroyEditor();
 
-  g_nv.statescriptDatabase = statescript::Database();
+  g_nv.graphModel.database() = statescript::Database();
   g_nv.statescriptGraphIndex = 11;
   g_nv.statescriptNodeIds.clear();
   g_nv.statescriptGroups.clear();
@@ -2553,15 +2546,15 @@ void Init()
   statescript::Database database;
   if(LoadStatescriptDatabase(std::string(), database))
   {
-    g_nv.statescriptDatabase = std::move(database);
+    g_nv.graphModel.database() = std::move(database);
     if(g_nv.statescriptGraphIndex < 0 ||
        g_nv.statescriptGraphIndex >=
-           static_cast<int>(g_nv.statescriptDatabase.graphs.size()))
+           static_cast<int>(g_nv.graphModel.database().graphs.size()))
       g_nv.statescriptGraphIndex = 0;
   }
   else
   {
-    g_nv.statescriptDatabase = std::move(database);
+    g_nv.graphModel.database() = std::move(database);
   }
 
   CreateEditor();
@@ -2666,3 +2659,4 @@ void Draw()
   }
 }
 }    // namespace node_viewer
+
