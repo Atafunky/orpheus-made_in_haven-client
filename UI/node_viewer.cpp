@@ -72,17 +72,7 @@ enum class PinKind
 
 enum class NodeType
 {
-  Blueprint,
-  Simple,
-  Tree,
   Comment,
-  Houdini,
-  Statescript
-};
-
-enum class GraphMode
-{
-  BlueprintDemo,
   Statescript
 };
 
@@ -118,7 +108,7 @@ struct Node
   std::vector<Pin> Inputs;
   std::vector<Pin> Outputs;
   ImColor Color;
-  NodeType Type = NodeType::Blueprint;
+  NodeType Type = NodeType::Statescript;
   ImVec2 Size;
 
   // Statescript metadata, filled for NodeType::Statescript only.
@@ -171,10 +161,8 @@ struct DemoState
   // Graph selection. The whole game_graphs database is loaded from disk at
   // startup; if it cannot be loaded, the original blueprint demo remains
   // available.
-  GraphMode graphMode = GraphMode::BlueprintDemo;
   statescript::GraphViewModel graphModel;
   statescript::DebugSession debugSession;
-  int statescriptGraphIndex = 11;    // compatibility mirror for the view
   bool statescriptLayoutPending = false;
   std::vector<ed::NodeId> statescriptNodeIds;    // same order as Graph::nodes
   std::vector<StatescriptGroup> statescriptGroups;
@@ -213,16 +201,7 @@ statescript::Graph *CurrentStatescriptGraph()
 
 const char *GetNodeTypeName(NodeType type)
 {
-  switch(type)
-  {
-    case NodeType::Blueprint: return "Blueprint";
-    case NodeType::Simple: return "Simple";
-    case NodeType::Tree: return "Tree";
-    case NodeType::Comment: return "Comment";
-    case NodeType::Houdini: return "Houdini";
-    case NodeType::Statescript: return "Statescript";
-  }
-  return "Unknown";
+  return type == NodeType::Comment ? "Comment" : "Statescript";
 }
 
 ImRect ImGui_GetItemRect()
@@ -326,7 +305,7 @@ void BuildNodes()
 // =============================================================================
 
 Node *AddNode(const char *name, ImColor color = ImColor(255, 255, 255),
-              NodeType type = NodeType::Blueprint)
+              NodeType type = NodeType::Statescript)
 {
   g_nv.nodes.emplace_back(GetNextId(), name, color);
   Node *node = &g_nv.nodes.back();
@@ -514,7 +493,7 @@ void BuildStatescriptGraph()
 
 void BuildCurrentGraph()
 {
-  if(g_nv.graphMode == GraphMode::Statescript && CurrentStatescriptGraph())
+  if(CurrentStatescriptGraph())
     BuildStatescriptGraph();
   // The original blueprint demo graph is kept in this file for reference but
   // intentionally no longer shown from the GUI.
@@ -1113,7 +1092,7 @@ void CreateEditor()
   // Fit the view once the first frame has measured every node. The
   // statescript layout also creates comment groups, whose final size is only
   // known one frame after the node positions were computed.
-  g_nv.framesUntilFit = g_nv.graphMode == GraphMode::Statescript ? 3 : 2;
+  g_nv.framesUntilFit = 3;
 }
 
 // =============================================================================
@@ -1245,7 +1224,7 @@ void DrawGraphSelector()
     return;
 
   const int graphCount = static_cast<int>(database.graphs.size());
-  const int current = std::clamp(g_nv.statescriptGraphIndex, 0, graphCount - 1);
+  const int current = std::clamp(g_nv.graphModel.selected_array_index(), 0, graphCount - 1);
   const statescript::Graph &currentGraph = database.graphs[static_cast<size_t>(current)];
 
   std::string display = "Graph [" + std::to_string(current) + "] id " +
@@ -1284,8 +1263,6 @@ void DrawGraphSelector()
       if(ImGui::Selectable(entry.c_str(), i == current))
       {
         g_nv.graphModel.SelectArrayIndex(i);
-        g_nv.statescriptGraphIndex = i;
-        g_nv.graphMode = GraphMode::Statescript;
         g_nv.resetRequested = true;
         ImGui::CloseCurrentPopup();
       }
@@ -1351,8 +1328,6 @@ void DrawToolbar()
   if(ImGui::Button("Reload data"))
   {
     g_nv.graphModel.Reload();
-    g_nv.statescriptGraphIndex = g_nv.graphModel.selected_array_index();
-    g_nv.graphMode = GraphMode::Statescript;
     g_nv.statescriptHighlightNode = 0;
     g_nv.resetRequested = true;
   }
@@ -1394,7 +1369,7 @@ void DrawToolbar()
                       static_cast<int>(g_nv.nodes.size()),
                       static_cast<int>(g_nv.links.size()), ImGui::GetIO().Framerate);
 
-  if(g_nv.graphMode == GraphMode::Statescript && CurrentStatescriptGraph())
+  if(CurrentStatescriptGraph())
   {
     const statescript::Graph &graph = *CurrentStatescriptGraph();
     ImGui::TextDisabled(
@@ -1643,17 +1618,13 @@ void Init()
   if(g_nv.editor)
     DestroyEditor();
 
-  g_nv.graphModel.database() = statescript::Database();
-  g_nv.statescriptGraphIndex = 11;
+  g_nv.graphModel.SetDatabase(statescript::Database());
   g_nv.statescriptNodeIds.clear();
   g_nv.statescriptGroups.clear();
   g_nv.linkedPins.clear();
   g_nv.statescriptLayoutPending = false;
   g_nv.statescriptHighlightNode = 0;
-  g_nv.graphMode = GraphMode::Statescript;
-
   g_nv.graphModel.Load(std::string());
-  g_nv.statescriptGraphIndex = g_nv.graphModel.selected_array_index();
 
   CreateEditor();
 }

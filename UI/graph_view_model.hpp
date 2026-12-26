@@ -13,6 +13,7 @@ class GraphViewModel
 public:
   bool Load(const std::string &path);
   bool Reload();
+  void SetDatabase(Database database);
 
   bool SelectArrayIndex(int arrayIndex);
   bool SelectGraphId(int graphId);
