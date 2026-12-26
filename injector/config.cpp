@@ -374,4 +374,60 @@ void ValidateConfig(const Config& config) {
     }
 }
 
+bool EnsureDefaultConfig(const std::filesystem::path& path) {
+    std::error_code ec;
+    if (std::filesystem::exists(path, ec)) {
+        return false;
+    }
+
+    static constexpr const char* kDefaultConfig = R"INI(# injector configuration (UTF-8)
+# Default location: injector.ini next to injector.exe
+# Override path: injector.exe --config <path>
+# Relative paths are resolved against this file's directory.
+
+[target]
+# Launch mode: set exe (working_dir and args are optional).
+exe=D:\Games\Overwatch.MULTi.1.74.0.0.104319-DevHackers\Overwatch\_retail_\Overwatch.exe
+working_dir=D:\Games\Overwatch.MULTi.1.74.0.0.104319-DevHackers\Overwatch\_retail_
+args=--tank_Region=US --tank_Locale=zhCN --tank_AudioLocale=zhCN --BNetServer=127.0.0.1:1119 --tank_NoFullScreen=1
+
+# Attach mode (used when exe is empty): set exactly one of pid or process_name.
+# pid=0
+# process_name=Overwatch.exe
+
+[inject]
+# One dll= line per DLL; injected in order.
+dll=D:\Games\Overwatch.MULTi.1.74.0.0.104319-DevHackers\ORPHEUS\relay\owwfd_relay.dll
+dll=d3d11_imgui_hook.dll
+
+[options]
+timeout_ms=10000
+poll_ms=50
+# Keep injector running until a launched target exits.
+wait_for_exit=true
+)INI";
+
+    const std::filesystem::path parent = path.parent_path();
+    if (!parent.empty()) {
+        std::filesystem::create_directories(parent, ec);
+        if (ec) {
+            throw std::runtime_error("cannot create config directory " +
+                                     ToUtf8(parent.wstring()) + ": " + ec.message());
+        }
+    }
+
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    if (!file) {
+        throw std::runtime_error("cannot create default config file: " +
+                                 ToUtf8(path.wstring()));
+    }
+    file << kDefaultConfig;
+    file.flush();
+    if (!file) {
+        throw std::runtime_error("failed to write default config file: " +
+                                 ToUtf8(path.wstring()));
+    }
+    return true;
+}
+
 } // namespace injector

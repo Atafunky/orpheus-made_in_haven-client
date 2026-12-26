@@ -32,6 +32,10 @@ std::filesystem::path DefaultConfigPath();
 // syntax/parse errors.
 Config LoadConfig(const std::filesystem::path& path);
 
+// Creates a default config file when path does not exist. Returns true if a
+// new file was written, false if the file already existed. Never overwrites.
+bool EnsureDefaultConfig(const std::filesystem::path& path);
+
 // Checks mode consistency and verifies referenced files/directories exist.
 void ValidateConfig(const Config& config);
 

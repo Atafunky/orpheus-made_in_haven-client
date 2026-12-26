@@ -136,6 +136,10 @@ int wmain(int argc, wchar_t** argv) {
     try {
         if (configPath.empty()) {
             configPath = injector::DefaultConfigPath();
+            if (injector::EnsureDefaultConfig(configPath)) {
+                std::cout << "created default config: "
+                          << injector::ToUtf8(configPath.wstring()) << '\n';
+            }
         }
 
         const injector::Config config = injector::LoadConfig(configPath);
