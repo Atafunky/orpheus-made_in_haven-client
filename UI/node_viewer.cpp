@@ -189,53 +189,21 @@ bool CanCreateLink(Pin *a, Pin *b)
   return !IsPinLinked(input->ID);
 }
 
-void BuildNode(Node *node)
-{
-  for(Pin &input : node->Inputs)
-  {
-    input.Owner = node;
-    input.Kind = PinKind::Input;
-  }
 
-  for(Pin &output : node->Outputs)
-  {
-    output.Owner = node;
-    output.Kind = PinKind::Output;
-  }
-}
 
 // Erasing nodes moves every later element, so their pins must be re-pointed
 // at the element that now owns them.
-void BuildNodes()
-{
-  for(Node &node : g_nv.view.nodes)
-    BuildNode(&node);
-}
+
 
 // =============================================================================
 // Node factories
 // =============================================================================
 
-Node *AddNode(const char *name, ImColor color = ImColor(255, 255, 255),
-              NodeType type = NodeType::Statescript)
-{
-  g_nv.view.nodes.emplace_back(GetNextId(), name, color);
-  Node *node = &g_nv.view.nodes.back();
-  node->Type = type;
-  return node;
-}
 
-Pin *AddInput(Node *node, const char *name, PinType type)
-{
-  node->Inputs.emplace_back(GetNextId(), name, type);
-  return &node->Inputs.back();
-}
 
-Pin *AddOutput(Node *node, const char *name, PinType type)
-{
-  node->Outputs.emplace_back(GetNextId(), name, type);
-  return &node->Outputs.back();
-}
+
+
+
 
 
 
@@ -289,127 +257,24 @@ PinType GetStatescriptPinType(const statescript::Pin &pin)
   return PinType::Object;
 }
 
-void BuildStatescriptGraph()
-{
-  statescript::Graph *current = CurrentStatescriptGraph();
-  if(!current)
-    return;
-  const statescript::Graph &graph = *current;
 
-  g_nv.statescriptNodeIds.assign(graph.nodes.size(), 0);
-  g_nv.view.groups.clear();
-
-  for(size_t index = 0; index < graph.nodes.size(); ++index)
-  {
-    const statescript::Node &source = graph.nodes[index];
-    Node *node =
-        AddNode(source.title.c_str(), GetStatescriptNodeColor(source.className),
-                NodeType::Statescript);
-
-    node->SsItem = source.item;
-    node->SsUid = source.uid;
-    node->SsRid = source.rid;
-    node->SsState = source.stateIndex;
-    node->SsRemote = source.remoteIndex;
-    node->SsContainer = source.container;
-    node->SsClientOnly = source.clientOnly;
-    node->SsServerOnly = source.serverOnly;
-    node->SsClass = source.className;
-
-    for(const statescript::Pin &sourcePin : source.inputs)
-    {
-      Pin *pin = AddInput(node, sourcePin.label.c_str(), GetStatescriptPinType(sourcePin));
-      pin->FieldName = sourcePin.field;
-      pin->ValueClass = sourcePin.valueClass;
-      pin->ValueText = sourcePin.valueText;
-      pin->IsFlow = sourcePin.flow;
-      pin->IsConfig = sourcePin.config;
-    }
-
-    for(const statescript::Pin &sourcePin : source.outputs)
-    {
-      Pin *pin = AddOutput(node, sourcePin.label.c_str(), GetStatescriptPinType(sourcePin));
-      pin->FieldName = sourcePin.field;
-      pin->ValueClass = sourcePin.valueClass;
-      pin->ValueText = sourcePin.valueText;
-      pin->IsFlow = sourcePin.flow;
-      pin->IsConfig = sourcePin.config;
-    }
-
-    BuildNode(node);
-    g_nv.statescriptNodeIds[index] = node->ID;
-
-    // A temporary grid; the real layout runs after the first draw, when the
-    // actual node sizes are known from imgui-node-editor.
-    ed::SetNodePosition(node->ID, ImVec2(static_cast<float>(index % 8) * 320.0f,
-                                         static_cast<float>(index / 8) * 200.0f));
-  }
-
-  g_nv.linkedPins.clear();
-  for(const statescript::Link &sourceLink : graph.links)
-  {
-    if(sourceLink.fromNode < 0 || sourceLink.toNode < 0 ||
-       sourceLink.fromNode >= static_cast<int>(g_nv.statescriptNodeIds.size()) ||
-       sourceLink.toNode >= static_cast<int>(g_nv.statescriptNodeIds.size()))
-      continue;
-
-    Node *from = FindNode(g_nv.statescriptNodeIds[sourceLink.fromNode]);
-    Node *to = FindNode(g_nv.statescriptNodeIds[sourceLink.toNode]);
-    if(!from || !to)
-      continue;
-
-    Pin *fromPin = nullptr;
-    for(Pin &pin : from->Outputs)
-      if(pin.FieldName == sourceLink.fromField)
-      {
-        fromPin = &pin;
-        break;
-      }
-
-    Pin *toPin = nullptr;
-    for(Pin &pin : to->Inputs)
-      if(pin.FieldName == sourceLink.toField)
-      {
-        toPin = &pin;
-        break;
-      }
-
-    if(!fromPin || !toPin)
-      continue;
-
-    g_nv.view.links.emplace_back(Link(GetNextId(), fromPin->ID, toPin->ID));
-    g_nv.view.links.back().Color = ImColor(255, 255, 255);
-    g_nv.linkedPins.insert(fromPin->ID.AsPointer());
-    g_nv.linkedPins.insert(toPin->ID.AsPointer());
-  }
-
-  // Non-empty containers become comment groups around their member nodes.
-  for(const statescript::Container &container : graph.containers)
-  {
-    if(container.members.empty())
-      continue;
-
-    const std::string name = "Group #" + std::to_string(container.item) + " 璺?" +
-                             container.className;
-    Node *group = AddNode(name.c_str(), ImColor(255, 255, 255), NodeType::Comment);
-    group->Size = ImVec2(220.0f, 140.0f);
-    ed::SetNodePosition(group->ID, ImVec2(0.0f, static_cast<float>(graph.nodes.size()) * 220.0f));
-    g_nv.view.groups.push_back({group->ID, container.members});
-  }
-
-  BuildNodes();
-
-  g_nv.statescriptLayoutPending = true;
-  g_nv.framesUntilFit = 2;
-}
 
 void BuildCurrentGraph()
 {
-  if(CurrentStatescriptGraph())
-    BuildStatescriptGraph();
-  // The original blueprint demo graph is kept in this file for reference but
-  // intentionally no longer shown from the GUI.
+  if(const statescript::Graph *graph = CurrentStatescriptGraph())
+  {
+    statescript_view::BuildGraph(g_nv.view, *graph, g_nv.nextId);
+    g_nv.linkedPins.clear();
+    for(const Link &link : g_nv.view.links)
+    {
+      g_nv.linkedPins.insert(link.StartPinID.AsPointer());
+      g_nv.linkedPins.insert(link.EndPinID.AsPointer());
+    }
+    g_nv.statescriptLayoutPending = true;
+    g_nv.framesUntilFit = 2;
+  }
 }
+
 
 struct LayeredLayoutResult
 {

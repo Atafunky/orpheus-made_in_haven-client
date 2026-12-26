@@ -11,6 +11,8 @@
 #include <unordered_set>
 #include <vector>
 
+namespace statescript { struct Graph; }
+
 namespace statescript_view
 {
 namespace ed = ax::NodeEditor;
@@ -84,7 +86,10 @@ struct ViewState
 };
 
 using CanLink = bool (*)(Pin *, Pin *);
+void BuildGraph(ViewState &view, const statescript::Graph &graph, int &nextId);
+using CanLink = bool (*)(Pin *, Pin *);
 void DrawNodes(ViewState &view, const Pin *draggedPin, const std::unordered_set<void *> &linkedPins,
                CanLink canLink);
+void DrawGroups(ViewState &view);
 void DrawGroups(ViewState &view);
 } // namespace statescript_view
