@@ -10,6 +10,33 @@
 
 namespace {
 
+class ScopedEnvironmentVariable {
+public:
+    ScopedEnvironmentVariable(const wchar_t* name, const std::wstring& value) : name_(name) {
+        const DWORD needed = GetEnvironmentVariableW(name_.c_str(), nullptr, 0);
+        if (needed > 0) {
+            std::wstring buffer(needed, L'\0');
+            const DWORD got = GetEnvironmentVariableW(name_.c_str(), buffer.data(), needed);
+            if (got > 0 && got < needed) {
+                hadPrevious_ = true;
+                previous_.assign(buffer.data(), got);
+            }
+        }
+        if (!SetEnvironmentVariableW(name_.c_str(), value.c_str()))
+            throw std::runtime_error("SetEnvironmentVariableW failed, GetLastError=" +
+                                     std::to_string(::GetLastError()));
+    }
+    ~ScopedEnvironmentVariable() {
+        SetEnvironmentVariableW(name_.c_str(), hadPrevious_ ? previous_.c_str() : nullptr);
+    }
+    ScopedEnvironmentVariable(const ScopedEnvironmentVariable&) = delete;
+    ScopedEnvironmentVariable& operator=(const ScopedEnvironmentVariable&) = delete;
+private:
+    std::wstring name_;
+    std::wstring previous_;
+    bool hadPrevious_ = false;
+};
+
 struct UniqueHandle {
     HANDLE value = nullptr;
 
@@ -28,41 +55,6 @@ struct UniqueHandle {
         }
         value = handle;
     }
-};
-
-struct ScopedEnvironmentVariable {
-    std::wstring name;
-    std::wstring previous;
-    bool hadPrevious = false;
-
-    ScopedEnvironmentVariable(const wchar_t* variableName, const std::wstring& value)
-        : name(variableName) {
-        const DWORD needed = GetEnvironmentVariableW(name.c_str(), nullptr, 0);
-        if (needed > 0) {
-            std::wstring buffer(needed, L'\0');
-            const DWORD got = GetEnvironmentVariableW(name.c_str(), buffer.data(), needed);
-            if (got > 0 && got < needed) {
-                hadPrevious = true;
-                previous.assign(buffer.data(), got);
-            }
-        }
-        if (!SetEnvironmentVariableW(name.c_str(), value.c_str())) {
-            throw std::runtime_error(
-                "SetEnvironmentVariableW failed, GetLastError=" +
-                std::to_string(::GetLastError()));
-        }
-    }
-
-    ~ScopedEnvironmentVariable() {
-        if (hadPrevious) {
-            SetEnvironmentVariableW(name.c_str(), previous.c_str());
-        } else {
-            SetEnvironmentVariableW(name.c_str(), nullptr);
-        }
-    }
-
-    ScopedEnvironmentVariable(const ScopedEnvironmentVariable&) = delete;
-    ScopedEnvironmentVariable& operator=(const ScopedEnvironmentVariable&) = delete;
 };
 
 void PrintUsage(const wchar_t* exe) {
@@ -100,11 +92,11 @@ void PrintConfig(const injector::Config& config) {
     std::cout << "timeout_ms: " << config.timeoutMs << '\n';
     std::cout << "poll_ms: " << config.pollMs << '\n';
     std::cout << "wait_for_exit: " << (config.waitForExit ? "true" : "false") << '\n';
-    for (size_t i = 0; i < config.dlls.size(); ++i) {
-        std::cout << "dll[" << i << "]: " << injector::ToUtf8(config.dlls[i].wstring()) << '\n';
-    }
     if (!config.graphPath.empty()) {
         std::cout << "viewer.graph_path: " << injector::ToUtf8(config.graphPath.wstring()) << '\n';
+    }
+    for (size_t i = 0; i < config.dlls.size(); ++i) {
+        std::cout << "dll[" << i << "]: " << injector::ToUtf8(config.dlls[i].wstring()) << '\n';
     }
 }
 
@@ -196,22 +188,19 @@ int wmain(int argc, wchar_t** argv) {
 
         if (!config.exe.empty()) {
             PROCESS_INFORMATION pi{};
-            bool started = false;
-            DWORD startError = 0;
+            BOOL started = FALSE;
+            DWORD startError = ERROR_SUCCESS;
             if (!config.graphPath.empty()) {
-                ScopedEnvironmentVariable graphEnvOverride(
-                    L"OV_GAME_GRAPHS", config.graphPath.wstring());
+                ScopedEnvironmentVariable graphPath(L"OV_GAME_GRAPHS", config.graphPath.wstring());
                 started = StartProcess(
                     config.exe.wstring(), config.args, config.workingDir.wstring(), pi);
-                if (!started) {
+                if (!started)
                     startError = ::GetLastError();
-                }
             } else {
                 started = StartProcess(
                     config.exe.wstring(), config.args, config.workingDir.wstring(), pi);
-                if (!started) {
+                if (!started)
                     startError = ::GetLastError();
-                }
             }
             if (!started) {
                 throw std::runtime_error(

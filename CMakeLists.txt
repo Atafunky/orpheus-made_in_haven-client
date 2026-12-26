@@ -39,10 +39,10 @@ endif()
 # -----------------------------------------------------------------------------
 add_executable(injector
         main.cpp
-        injector/ini_file.cpp
-        injector/ini_file.h
         injector/config.cpp
         injector/config.h
+        injector/ini_file.cpp
+        injector/ini_file.h
         injector/injector.cpp
 )
 target_include_directories(injector PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -175,6 +175,12 @@ if(IMGUI_OVERLAY_BUILD_NODE_VIEWER_TEST)
                 IMGUI_NODE_EDITOR
                 ${ZLIB_ROOT}/lib/libzs.lib
         )
+
+        add_custom_command(TARGET node_viewer_test POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/injector.ini"
+                "$<TARGET_FILE_DIR:node_viewer_test>/injector.ini"
+        )
     endif()
 endif()
 
@@ -185,6 +191,16 @@ add_custom_command(TARGET d3d11_imgui_hook POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "$<TARGET_FILE:d3d11_imgui_hook>"
         "D:/CODE/imgui"
+
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/injector.ini"
+        "D:/CODE/imgui/injector.ini"
+)
+
+add_custom_command(TARGET d3d11_imgui_hook POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/injector.ini"
+        "$<TARGET_FILE_DIR:d3d11_imgui_hook>/injector.ini"
 )
 
 if(IMGUI_OVERLAY_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/CMakeLists.txt")

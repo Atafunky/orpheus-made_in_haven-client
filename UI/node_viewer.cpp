@@ -10,12 +10,12 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <filesystem>
 
 #include <imgui_internal.h>
 
 #include <algorithm>
 #include <cstdlib>
-#include <filesystem>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -41,12 +41,12 @@ const char *GetNodeTypeName(NodeType type)
   return type == NodeType::Comment ? "Comment" : "Statescript";
 }
 
-std::filesystem::path ModuleDirectory()
+std::filesystem::path ViewerModuleDirectory()
 {
   HMODULE module = nullptr;
   if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                              GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                         reinterpret_cast<LPCWSTR>(&ModuleDirectory), &module))
+                         reinterpret_cast<LPCWSTR>(&ViewerModuleDirectory), &module))
     return {};
   std::wstring buffer(MAX_PATH, L'\0');
   for(;;)
@@ -58,38 +58,24 @@ std::filesystem::path ModuleDirectory()
     if(length < buffer.size())
     {
       buffer.resize(length);
-      break;
+      return std::filesystem::path(buffer).parent_path();
     }
     buffer.resize(buffer.size() * 2);
   }
-  return std::filesystem::path(buffer).parent_path();
 }
 
-std::string EnvironmentGraphPath()
-{
-  const DWORD needed = GetEnvironmentVariableW(L"OV_GAME_GRAPHS", nullptr, 0);
-  if(needed == 0)
-    return {};
-  std::wstring value(needed, L'\0');
-  const DWORD got = GetEnvironmentVariableW(L"OV_GAME_GRAPHS", value.data(), needed);
-  if(got == 0 || got >= needed)
-    return {};
-  value.resize(got);
-  return std::filesystem::path(value).string();
-}
-
-std::string ReadGraphPathFromIni(const std::filesystem::path &iniPath)
+std::string GraphPathFromIni(const std::filesystem::path &iniPath)
 {
   std::error_code ec;
   if(!std::filesystem::is_regular_file(iniPath, ec))
     return {};
   try
   {
-    const std::vector<ini_file::Entry> entries = ini_file::Load(iniPath);
-    const auto value = ini_file::FindValue(entries, "viewer", "graph_path");
-    if(!value || value->empty())
+    const auto entries = ini_file::Load(iniPath);
+    const auto configured = ini_file::FindValue(entries, "viewer", "graph_path");
+    if(!configured || configured->empty())
       return {};
-    std::filesystem::path graphPath(*value);
+    std::filesystem::path graphPath(*configured);
     if(graphPath.is_relative())
       graphPath = iniPath.parent_path() / graphPath;
     return graphPath.lexically_normal().string();
@@ -102,22 +88,10 @@ std::string ReadGraphPathFromIni(const std::filesystem::path &iniPath)
 
 std::string DefaultStatescriptGraphPath()
 {
-  if(std::string envPath = EnvironmentGraphPath(); !envPath.empty())
-    return envPath;
-
-  std::vector<std::filesystem::path> candidates;
-  if(const std::filesystem::path moduleDir = ModuleDirectory(); !moduleDir.empty())
-    candidates.push_back(moduleDir / L"injector.ini");
-  std::error_code ec;
-  if(const std::filesystem::path cwd = std::filesystem::current_path(ec); !ec)
-    candidates.push_back(cwd / L"injector.ini");
-
-  for(const std::filesystem::path &candidate : candidates)
-  {
-    if(std::string path = ReadGraphPathFromIni(candidate); !path.empty())
-      return path;
-  }
-  return {};
+  if(const char *overridePath = std::getenv("OV_GAME_GRAPHS"); overridePath && *overridePath)
+    return overridePath;
+  const std::filesystem::path moduleDir = ViewerModuleDirectory();
+  return moduleDir.empty() ? std::string() : GraphPathFromIni(moduleDir / L"injector.ini");
 }
 
 bool MatchGraphFilter(const statescript::Graph &graph, int arrayIndex, const std::string &needle)
