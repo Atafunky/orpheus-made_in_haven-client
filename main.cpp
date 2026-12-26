@@ -1,100 +1,233 @@
-#include <iostream>
+#include "injector/config.h"
 #include "injector/injector.h"
 
+#include <chrono>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <vector>
 
-#define OWEXE LR"(D:\Games\Overwatch.MULTi.1.74.0.0.104319-DevHackers\Overwatch\_retail_\Overwatch.exe)"
-#define OWDIR LR"(D:\Games\Overwatch.MULTi.1.74.0.0.104319-DevHackers\Overwatch\_retail_)"
-#define RELAYDLL  LR"(D:\Games\Overwatch.MULTi.1.74.0.0.104319-DevHackers\ORPHEUS\relay\owwfd_relay.dll)"
-#define IMGUIDLL LR"(d3d11_imgui_hook.dll)"
-#define POLL_SEC 0.05
-#define TIMEOUT_SEC 10
-bool StartProcess(const std::wstring& exe,
-                  const std::wstring& args,
-                  const std::wstring& workingDir,
-                  HANDLE hStdOut, HANDLE hStdErr,
-                  PROCESS_INFORMATION& pi);
+namespace {
 
-int main()
-{
+struct UniqueHandle {
+    HANDLE value = nullptr;
 
-    try{
-        // auto pids = injector::FindPids(L"blender.exe");
-        // if (pids.empty())
-        // {
-        //     std::cout << "target.exe not found" << std::endl;
-        //     return 1;
-        // }
-        PROCESS_INFORMATION pi{};
-        if (StartProcess(OWEXE,
-                         L"--tank_Region=US --tank_Locale=zhCN --tank_AudioLocale=zhCN --BNetServer=127.0.0.1:1119 --tank_NoFullScreen=1",
-                         OWDIR,
-                         nullptr, nullptr, pi)){
-            std::cout << "pid: " << pi.dwProcessId << std::endl;
-            uintptr_t ptr = 0;
-            auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(TIMEOUT_SEC);
-            do
-            {
-                try {ptr = injector::remote_load_library(pi.dwProcessId);}
-                catch (std::exception& e) {
-                    //sleep
-                    std::this_thread::sleep_for(std::chrono::duration<double>(POLL_SEC));
-                }
-            } while (ptr == 0 && std::chrono::steady_clock::now() < deadline);
-
-            std::cout << "loadlibw ptr: " << reinterpret_cast<const void*>(ptr) << std::endl;
-            // std::this_thread::sleep_for(std::chrono::milliseconds(3000));
-            auto base = injector::Inject(RELAYDLL, pi.dwProcessId);
-            if ( base != 0)
-            {
-                std::cout << "Relay loaded into Overwatch " << "pid:" << pi.dwProcessId << " at" << reinterpret_cast<const void*>(base) << std::endl;
-            }
-            injector::Inject(IMGUIDLL, pi.dwProcessId);
-            WaitForSingleObject(pi.hProcess, INFINITE);
-            return 0;
-                         }
-        std::cout << "StartProcess failed" << std::endl;
-        return 1;
+    UniqueHandle() = default;
+    ~UniqueHandle() {
+        if (value) {
+            CloseHandle(value);
+        }
     }
-    catch (std::exception& e)
-    {
-        std::cout << "exception: " << e.what() << std::endl;
-        return 1;
+    UniqueHandle(const UniqueHandle&) = delete;
+    UniqueHandle& operator=(const UniqueHandle&) = delete;
+
+    void reset(HANDLE handle) {
+        if (value) {
+            CloseHandle(value);
+        }
+        value = handle;
+    }
+};
+
+void PrintUsage(const wchar_t* exe) {
+    const std::string name = injector::ToUtf8(exe ? exe : L"injector.exe");
+    std::cout
+        << "Usage: " << name << " [--config <path>] [--check]\n"
+        << "\n"
+        << "No arguments: load injector.ini next to injector.exe, then launch/attach\n"
+        << "and inject the configured DLLs.\n"
+        << "\n"
+        << "Options:\n"
+        << "  -c, --config <path>  Use a specific INI config file.\n"
+        << "      --check          Parse and validate the config without launching.\n"
+        << "  -h, --help           Show this help.\n";
+}
+
+void PrintConfig(const injector::Config& config) {
+    std::cout << "config: " << injector::ToUtf8(config.configPath.wstring()) << '\n';
+    if (!config.exe.empty()) {
+        std::cout << "mode: launch\n";
+        std::cout << "exe: " << injector::ToUtf8(config.exe.wstring()) << '\n';
+        if (!config.workingDir.empty()) {
+            std::cout << "working_dir: " << injector::ToUtf8(config.workingDir.wstring()) << '\n';
+        }
+        if (!config.args.empty()) {
+            std::cout << "args: " << injector::ToUtf8(config.args) << '\n';
+        }
+    } else if (config.pid != 0) {
+        std::cout << "mode: attach\n";
+        std::cout << "pid: " << config.pid << '\n';
+    } else {
+        std::cout << "mode: attach\n";
+        std::cout << "process_name: " << injector::ToUtf8(config.processName) << '\n';
+    }
+    std::cout << "timeout_ms: " << config.timeoutMs << '\n';
+    std::cout << "poll_ms: " << config.pollMs << '\n';
+    std::cout << "wait_for_exit: " << (config.waitForExit ? "true" : "false") << '\n';
+    for (size_t i = 0; i < config.dlls.size(); ++i) {
+        std::cout << "dll[" << i << "]: " << injector::ToUtf8(config.dlls[i].wstring()) << '\n';
     }
 }
 
-bool StartProcess(const std::wstring& exe,
-                  const std::wstring& args,           // 只包含参数，不含 exe 路径
-                  const std::wstring& workingDir,     // 可为空
-                  HANDLE hStdOut, HANDLE hStdErr,     // 传 nullptr 表示继承父进程
-                  PROCESS_INFORMATION& pi)
-{
-    // 关键：命令行缓冲区必须可写，且首项是 exe 路径
+bool StartProcess(
+    const std::wstring& exe,
+    const std::wstring& args,
+    const std::wstring& workingDir,
+    PROCESS_INFORMATION& pi) {
     std::wstring cmdLine = L"\"" + exe + L"\"";
-    if (!args.empty()) cmdLine += L" " + args;
+    if (!args.empty()) {
+        cmdLine += L" " + args;
+    }
 
-    std::vector<wchar_t> buf(cmdLine.begin(), cmdLine.end());
-    buf.push_back(L'\0');
+    std::vector<wchar_t> buffer(cmdLine.begin(), cmdLine.end());
+    buffer.push_back(L'\0');
 
     STARTUPINFOW si{};
     si.cb = sizeof(si);
-    if (hStdOut || hStdErr) {
-        si.dwFlags |= STARTF_USESTDHANDLES;
-        si.hStdOutput = hStdOut;
-        si.hStdError  = hStdErr;
-        si.hStdInput  = GetStdHandle(STD_INPUT_HANDLE);
+
+    const BOOL ok = CreateProcessW(
+        nullptr,
+        buffer.data(),
+        nullptr,
+        nullptr,
+        FALSE,
+        0,
+        nullptr,
+        workingDir.empty() ? nullptr : workingDir.c_str(),
+        &si,
+        &pi);
+    return ok != FALSE;
+}
+
+} // namespace
+
+int wmain(int argc, wchar_t** argv) {
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+
+    std::filesystem::path configPath;
+    bool checkOnly = false;
+
+    for (int i = 1; i < argc; ++i) {
+        const std::wstring arg = argv[i];
+        if (arg == L"-h" || arg == L"--help") {
+            PrintUsage(argv[0]);
+            return 0;
+        }
+        if (arg == L"--check") {
+            checkOnly = true;
+            continue;
+        }
+        if (arg == L"-c" || arg == L"--config") {
+            if (i + 1 >= argc) {
+                std::cerr << "missing path after " << injector::ToUtf8(arg) << '\n';
+                PrintUsage(argv[0]);
+                return 2;
+            }
+            configPath = argv[++i];
+            continue;
+        }
+        std::cerr << "unknown argument: " << injector::ToUtf8(arg) << '\n';
+        PrintUsage(argv[0]);
+        return 2;
     }
 
-    BOOL ok = CreateProcessW(
-        /*lpApplicationName*/ nullptr,   // 让系统从命令行首项解析，或直接传 exe.c_str()
-        /*lpCommandLine*/     buf.data(),
-        /*lpProcessAttributes*/ nullptr,
-        /*lpThreadAttributes*/  nullptr,
-        /*bInheritHandles*/    (hStdOut || hStdErr) ? TRUE : FALSE,
-        /*dwCreationFlags*/    0,        // 见下文“常用标志”
-        /*lpEnvironment*/      nullptr,  // 继承父进程环境
-        /*lpCurrentDirectory*/ workingDir.empty() ? nullptr : workingDir.c_str(),
-        /*lpStartupInfo*/      &si,
-        /*lpProcessInformation*/ &pi
-    );
-    return ok != FALSE;
+    try {
+        if (configPath.empty()) {
+            configPath = injector::DefaultConfigPath();
+        }
+
+        const injector::Config config = injector::LoadConfig(configPath);
+        injector::ValidateConfig(config);
+        PrintConfig(config);
+
+        if (checkOnly) {
+            std::cout << "config check: OK\n";
+            return 0;
+        }
+
+        UniqueHandle processHandle;
+        UniqueHandle threadHandle;
+        bool launched = false;
+        DWORD pid = 0;
+
+        if (!config.exe.empty()) {
+            PROCESS_INFORMATION pi{};
+            if (!StartProcess(
+                    config.exe.wstring(),
+                    config.args,
+                    config.workingDir.wstring(),
+                    pi)) {
+                throw std::runtime_error(
+                    "StartProcess failed, GetLastError=" + std::to_string(::GetLastError()));
+            }
+            processHandle.reset(pi.hProcess);
+            threadHandle.reset(pi.hThread);
+            launched = true;
+            pid = pi.dwProcessId;
+            std::cout << "pid: " << pid << '\n';
+        } else if (config.pid != 0) {
+            pid = config.pid;
+            std::cout << "attaching to pid: " << pid << '\n';
+        } else {
+            const std::vector<DWORD> pids = injector::FindPids(config.processName);
+            if (pids.empty()) {
+                throw std::runtime_error(
+                    "target process not found: " + injector::ToUtf8(config.processName));
+            }
+            if (pids.size() > 1) {
+                std::string list;
+                for (DWORD candidate : pids) {
+                    if (!list.empty()) {
+                        list += ", ";
+                    }
+                    list += std::to_string(candidate);
+                }
+                throw std::runtime_error(
+                    "multiple target processes found (" + list +
+                    "); set target.pid explicitly");
+            }
+            pid = pids.front();
+            std::cout << "attaching to process " << injector::ToUtf8(config.processName)
+                      << " pid: " << pid << '\n';
+        }
+
+        uintptr_t loader = 0;
+        const auto deadline =
+            std::chrono::steady_clock::now() + std::chrono::milliseconds(config.timeoutMs);
+        for (;;) {
+            try {
+                loader = injector::remote_load_library(pid);
+            } catch (const std::exception&) {
+                loader = 0;
+            }
+            if (loader != 0 || std::chrono::steady_clock::now() >= deadline) {
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(config.pollMs));
+        }
+        if (loader == 0) {
+            throw std::runtime_error(
+                "LoadLibraryW not found in target PID " + std::to_string(pid) +
+                " within timeout");
+        }
+        std::cout << "loadlibw ptr: " << reinterpret_cast<const void*>(loader) << '\n';
+
+        for (const auto& dll : config.dlls) {
+            const uintptr_t base =
+                injector::Inject(dll.wstring(), pid, config.timeoutMs);
+            std::cout << "injected " << injector::ToUtf8(dll.filename().wstring())
+                      << " at " << reinterpret_cast<const void*>(base) << '\n';
+        }
+
+        if (launched && config.waitForExit) {
+            std::cout << "waiting for process exit..." << std::endl;
+            WaitForSingleObject(processHandle.value, INFINITE);
+        }
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << "exception: " << e.what() << '\n';
+        return 1;
+    }
 }

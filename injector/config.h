@@ -1,0 +1,40 @@
+#pragma once
+
+#include <windows.h>
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace injector {
+
+struct Config {
+    std::filesystem::path configPath;
+    std::filesystem::path exe;
+    std::filesystem::path workingDir;
+    std::wstring args;
+
+    // Attach mode (used when exe is empty).
+    DWORD pid = 0;
+    std::wstring processName;
+
+    std::vector<std::filesystem::path> dlls;
+    DWORD timeoutMs = 10000;
+    DWORD pollMs = 50;
+    bool waitForExit = true;
+};
+
+// Returns <directory containing the injector executable>/injector.ini.
+std::filesystem::path DefaultConfigPath();
+
+// Parses an INI-style UTF-8 config. Relative paths are resolved against the
+// config file's directory. Throws std::runtime_error with a line number on
+// syntax/parse errors.
+Config LoadConfig(const std::filesystem::path& path);
+
+// Checks mode consistency and verifies referenced files/directories exist.
+void ValidateConfig(const Config& config);
+
+std::string ToUtf8(const std::wstring& value);
+
+} // namespace injector

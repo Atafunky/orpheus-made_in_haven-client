@@ -39,10 +39,20 @@ endif()
 # -----------------------------------------------------------------------------
 add_executable(injector
         main.cpp
+        injector/config.cpp
+        injector/config.h
         injector/injector.cpp
 )
 target_include_directories(injector PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(injector PRIVATE hooks)
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/injector.ini")
+    add_custom_command(TARGET injector POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/injector.ini"
+                "$<TARGET_FILE_DIR:injector>/injector.ini"
+    )
+endif()
 
 # -----------------------------------------------------------------------------
 # The injected D3D11 + ImGui overlay DLL.
