@@ -123,7 +123,7 @@ void CleanupDeviceD3D()
 
 // The node editor demo only needs an ImGui window; this host fills the whole
 // client area so the editor gets all the space (and all the mouse input).
-void DrawHostWindow()
+void DrawHostWindow(node_viewer::Viewer &viewer)
 {
   ImGuiIO &io = ImGui::GetIO();
 
@@ -139,7 +139,7 @@ void DrawHostWindow()
   ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
   ImGui::Begin("Node Viewer Test Host", nullptr, flags);
-  node_viewer::Draw();
+  viewer.Draw();
   ImGui::End();
   ImGui::PopStyleVar(2);
 }
@@ -219,7 +219,8 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
   ImGui_ImplWin32_Init(hwnd);
   ImGui_ImplDX11_Init(g_pd3dDevice, g_pd3dDeviceContext);
 
-  node_viewer::Init();
+  node_viewer::Viewer viewer;
+  viewer.Init();
 
   bool done = false;
   while(!done)
@@ -255,7 +256,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
 
-    DrawHostWindow();
+    DrawHostWindow(viewer);
 
     ImGui::Render();
     const float clear_color_with_alpha[4] = {0.10f, 0.10f, 0.12f, 1.00f};
@@ -267,7 +268,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
     g_SwapChainOccluded = (hr == DXGI_STATUS_OCCLUDED);
   }
 
-  node_viewer::Shutdown();
+  viewer.Shutdown();
   ImGui_ImplDX11_Shutdown();
   ImGui_ImplWin32_Shutdown();
   ImGui::DestroyContext();

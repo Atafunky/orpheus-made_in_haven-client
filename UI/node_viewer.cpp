@@ -1,402 +1,35 @@
-// node_viewer.cpp - blueprint-style node editor demo.
-//
-// Ported from imgui-node-editor's examples/blueprints-example so the overlay
-// can show the same node widgets (UI/utilities/builders.*, drawing.*,
-// widgets.*). The example's host application (GLFW/Win32 window, renderer,
-// texture loader, left-hand selection pane) is not part of this demo:
-//   * node_viewer is renderer-agnostic - it draws through ImGui draw lists
-//     only, so both the DX11 overlay and the standalone test window share it;
-//   * no node settings file is written (the overlay runs inside a game, and
-//     io.IniFilename is already disabled there as well);
-//   * the header background image is optional. Without one the blueprint
-//     builder falls back to the solid node header colour.
-// Everything the demo owns lives in g_Demo; Init()/Shutdown() bound its
-// lifetime to the ImGui context.
-// =============================================================================
-
-#ifndef IMGUI_DEFINE_MATH_OPERATORS
-#    define IMGUI_DEFINE_MATH_OPERATORS
-#endif
-
 #include "UI/node_viewer.hpp"
-
-#include <imgui.h>
-#include <imgui_internal.h>
-#include <imgui_node_editor.h>
-
-#include "UI/statescript_layout.hpp"
 #include "UI/graph_view_model.hpp"
-#include "UI/debug_session.hpp"
-#include "UI/utilities/builders.h"
-#include "UI/utilities/widgets.h"
+#include "UI/statescript_layout.hpp"
+
+#include <imgui_internal.h>
 
 #include <algorithm>
-#include <cmath>
-#include <cstdint>
 #include <cstdlib>
 #include <string>
 #include <unordered_set>
-#include <utility>
 #include <vector>
 
+namespace node_viewer
+{
 namespace ed = ax::NodeEditor;
-namespace util = ax::NodeEditor::Utilities;
 using statescript_view::Link;
 using statescript_view::Node;
 using statescript_view::NodeType;
 using statescript_view::Pin;
-using statescript_view::PinKind;
-using statescript_view::PinType;
-using statescript_view::ViewState;
-using ax::Widgets::IconType;
 
 namespace
 {
-// =============================================================================
-// Data model (same shape as examples/blueprints-example)
-// =============================================================================
-
-struct DemoState
+struct EditorScope
 {
-  ed::EditorContext *editor = nullptr;
-  int nextId = 1;
-  ViewState view;
-  bool showOrdinals = false;
-  bool resetRequested = false;
-  int framesUntilFit = 2;    // node sizes are only known after the first draw
-  const int pinIconSize = 24;
-
-  // Graph selection. The whole game_graphs database is loaded from disk at
-  // startup; if it cannot be loaded, the original blueprint demo remains
-  // available.
-  statescript::GraphViewModel graphModel;
-  statescript::DebugSession debugSession;
-  bool statescriptLayoutPending = false;
-
-  // StateScript is a source-backed view. Cache linked pins while building so
-  // rendering does not scan every edge for every pin.
-  std::unordered_set<void *> linkedPins;
-  bool readOnly = true;
-
-  // Zoom / highlight controls for statescript nodes.
-  int nodeIdMode = 0;              // 0 = item (pos), 1 = uid, 2 = rid
-  char nodeIdInput[32] = {};
-  ed::NodeId statescriptHighlightNode = 0;
-
-  // Context-menu / link-drag state, kept across frames just like the example.
-  ed::NodeId contextNodeId = 0;
-  ed::LinkId contextLinkId = 0;
-  ed::PinId contextPinId = 0;
-  bool createNewNode = false;
-  ed::PinId draggedLinkPinId = 0;     // pin at the loose end, used to dim pins
-  ed::PinId createNodeFromPinId = 0;  // pin the new node should auto-connect to
-  ImVec2 openPopupPosition = ImVec2(0, 0);
+  ed::EditorContext *previous = ed::GetCurrentEditor();
+  ~EditorScope() { ed::SetCurrentEditor(previous); }
 };
-
-DemoState g_nv;
-
-int GetNextId() { return g_nv.nextId++; }
-
-statescript::Graph *CurrentStatescriptGraph()
-{
-  return g_nv.graphModel.current_graph();
-}
-
-// =============================================================================
-// Small helpers
-// =============================================================================
 
 const char *GetNodeTypeName(NodeType type)
 {
   return type == NodeType::Comment ? "Comment" : "Statescript";
 }
-
-ImRect ImGui_GetItemRect()
-{
-  return ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
-}
-
-ImRect ImRect_Expanded(const ImRect &rect, float x, float y)
-{
-  ImRect result = rect;
-  result.Min.x -= x;
-  result.Min.y -= y;
-  result.Max.x += x;
-  result.Max.y += y;
-  return result;
-}
-
-Node *FindNode(ed::NodeId id)
-{
-  for(Node &node : g_nv.view.nodes)
-    if(node.ID == id)
-      return &node;
-  return nullptr;
-}
-
-Link *FindLink(ed::LinkId id)
-{
-  for(Link &link : g_nv.view.links)
-    if(link.ID == id)
-      return &link;
-  return nullptr;
-}
-
-Pin *FindPin(ed::PinId id)
-{
-  if(!id)
-    return nullptr;
-
-  for(Node &node : g_nv.view.nodes)
-  {
-    for(Pin &pin : node.Inputs)
-      if(pin.ID == id)
-        return &pin;
-
-    for(Pin &pin : node.Outputs)
-      if(pin.ID == id)
-        return &pin;
-  }
-
-  return nullptr;
-}
-
-bool IsPinLinked(ed::PinId id)
-{
-  if(!id)
-    return false;
-
-  for(const Link &link : g_nv.view.links)
-    if(link.StartPinID == id || link.EndPinID == id)
-      return true;
-
-  return false;
-}
-
-bool CanCreateLink(Pin *a, Pin *b)
-{
-  if(!a || !b || a == b || a->Kind == b->Kind || a->Type != b->Type || a->Owner == b->Owner)
-    return false;
-
-  // An input takes one link, which also rules out a second link between the
-  // same pins.
-  Pin *input = a->Kind == PinKind::Input ? a : b;
-  return !IsPinLinked(input->ID);
-}
-
-
-
-// Erasing nodes moves every later element, so their pins must be re-pointed
-// at the element that now owns them.
-
-
-// =============================================================================
-// Node factories
-// =============================================================================
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// =============================================================================
-// Default graph (same nodes, positions and links as the example)
-// =============================================================================
-
-
-// =============================================================================
-// Statescript graphs (game_graphs_*.json.gz)
-// =============================================================================
-
-ImColor GetStatescriptNodeColor(const std::string &className)
-{
-  if(className.rfind("STUStatescriptEntry", 0) == 0)
-    return ImColor(226, 112, 112);
-  if(className.rfind("STUStatescriptState", 0) == 0)
-    return ImColor(106, 166, 238);
-  if(className.rfind("STUStatescriptAction", 0) == 0)
-    return ImColor(106, 198, 148);
-  return ImColor(150, 150, 150);
-}
-
-PinType GetStatescriptPinType(const statescript::Pin &pin)
-{
-  if(pin.flow)
-    return PinType::Flow;
-
-  if(pin.valueClass == "STUConfigVarBool")
-    return PinType::Bool;
-  if(pin.valueClass == "STUConfigVarInt")
-    return PinType::Int;
-  if(pin.valueClass == "STUConfigVarFloat")
-    return PinType::Float;
-  if(pin.valueClass == "STUConfigVarString")
-    return PinType::String;
-  return PinType::Object;
-}
-
-
-
-void BuildCurrentGraph()
-{
-  if(const statescript::Graph *graph = CurrentStatescriptGraph())
-  {
-    statescript_view::BuildGraph(g_nv.view, *graph, g_nv.nextId);
-    g_nv.linkedPins.clear();
-    for(const Link &link : g_nv.view.links)
-    {
-      g_nv.linkedPins.insert(link.StartPinID.AsPointer());
-      g_nv.linkedPins.insert(link.EndPinID.AsPointer());
-    }
-    g_nv.statescriptLayoutPending = true;
-    g_nv.framesUntilFit = 2;
-  }
-}
-
-std::string GetEnvironmentString(const char *name)
-{
-#if defined(_MSC_VER)
-  char *value = nullptr;
-  size_t length = 0;
-  std::string result;
-  if(_dupenv_s(&value, &length, name) == 0 && value && *value)
-    result = value;
-  if(value)
-    std::free(value);
-  return result;
-#else
-  const char *value = std::getenv(name);
-  return value && *value ? std::string(value) : std::string();
-#endif
-}
-
-bool LoadStatescriptDatabase(const std::string &explicitPath, statescript::Database &out)
-{
-  std::vector<std::string> candidates;
-  if(!explicitPath.empty())
-    candidates.push_back(explicitPath);
-
-  for(const char *name : {"OV_GAME_GRAPHS"})
-  {
-    const std::string value = GetEnvironmentString(name);
-    if(!value.empty())
-      candidates.push_back(value);
-  }
-
-  candidates.emplace_back(
-      "D:/Games/Overwatch.MULTi.1.74.0.0.104319-DevHackers/ORPHEUS/runtime-data/data/"
-      "game_graphs_174.json.gz");
-  candidates.emplace_back("game_graphs_174.json.gz");
-
-  std::string firstRealError;
-  for(const std::string &candidate : candidates)
-  {
-    statescript::Database database;
-    if(statescript::LoadDatabase(candidate, database))
-    {
-      out = std::move(database);
-      return true;
-    }
-
-    if(firstRealError.empty() && database.error.rfind("cannot open", 0) != 0)
-      firstRealError = database.error;
-    out.error = database.error;
-  }
-
-  if(!firstRealError.empty())
-    out.error = firstRealError;
-  return false;
-}
-
-// =============================================================================
-// Editor lifetime
-// =============================================================================
-
-void DestroyEditor()
-{
-  if(!g_nv.editor)
-    return;
-
-  ed::SetCurrentEditor(g_nv.editor);
-  ed::DestroyEditor(g_nv.editor);
-  g_nv.editor = nullptr;
-  ed::SetCurrentEditor(nullptr);
-
-  g_nv.view.nodes.clear();
-  g_nv.view.links.clear();
-  g_nv.nextId = 1;
-
-  g_nv.view.groups.clear();
-  g_nv.linkedPins.clear();
-  g_nv.statescriptLayoutPending = false;
-  g_nv.statescriptHighlightNode = 0;
-
-  g_nv.contextNodeId = 0;
-  g_nv.contextLinkId = 0;
-  g_nv.contextPinId = 0;
-  g_nv.createNewNode = false;
-  g_nv.draggedLinkPinId = 0;
-  g_nv.createNodeFromPinId = 0;
-}
-
-void CreateEditor()
-{
-  ed::Config config;
-  // No NodeEditor.json next to the game executable; the demo graph is rebuilt
-  // from SpawnInitialGraph() / BuildStatescriptGraph() every time instead.
-  config.SettingsFile = nullptr;
-
-  g_nv.editor = ed::CreateEditor(&config);
-  ed::SetCurrentEditor(g_nv.editor);
-
-  BuildCurrentGraph();
-
-  // Fit the view once the first frame has measured every node. The
-  // statescript layout also creates comment groups, whose final size is only
-  // known one frame after the node positions were computed.
-  g_nv.framesUntilFit = 3;
-}
-
-// =============================================================================
-// Drawing helpers
-// =============================================================================
-
-ImColor GetIconColor(PinType type)
-{
-  switch(type)
-  {
-    default:
-    case PinType::Flow: return ImColor(255, 255, 255);
-    case PinType::Bool: return ImColor(220, 48, 48);
-    case PinType::Int: return ImColor(68, 201, 156);
-    case PinType::Float: return ImColor(147, 226, 74);
-    case PinType::String: return ImColor(124, 21, 153);
-    case PinType::Object: return ImColor(51, 150, 215);
-    case PinType::Function: return ImColor(218, 0, 183);
-    case PinType::Delegate: return ImColor(255, 48, 48);
-  }
-}
-
-
-
-
 
 bool MatchGraphFilter(const statescript::Graph &graph, int arrayIndex, const std::string &needle)
 {
@@ -416,14 +49,112 @@ bool MatchGraphFilter(const statescript::Graph &graph, int arrayIndex, const std
   return false;
 }
 
-void DrawGraphSelector()
+} // namespace
+
+struct Viewer::Impl
 {
-  const statescript::Database &database = g_nv.graphModel.database();
+  statescript::GraphViewModel graphModel;
+  char filter[64] = {};
+  int nodeIdMode = 0;
+  char nodeIdInput[32] = {};
+  bool showOrdinals = false;
+  bool resetRequested = false;
+
+  std::unique_ptr<ed::EditorContext, decltype(&ed::DestroyEditor)> editor{nullptr, ed::DestroyEditor};
+  statescript_view::ViewState view;
+  std::unordered_set<void *> linkedPins;
+  int framesUntilFit = 0;
+  bool layoutPending = false;
+  ed::NodeId highlightId = 0;
+  ed::NodeId contextNodeId = 0;
+  ed::LinkId contextLinkId = 0;
+  ed::PinId contextPinId = 0;
+
+  Node *FindNode(ed::NodeId id);
+  Link *FindLink(ed::LinkId id);
+  Pin *FindPin(ed::PinId id);
+  Node *FindStatescriptNodeByInput();
+  void RebuildEditor();
+  void DrawGraphSelector();
+  void DrawToolbar();
+  void DrawContextMenus();
+  void DrawEditorContent();
+  void Draw();
+};
+
+Node *Viewer::Impl::FindNode(ed::NodeId id)
+{
+  for(Node &node : view.nodes)
+    if(node.ID == id)
+      return &node;
+  return nullptr;
+}
+
+Link *Viewer::Impl::FindLink(ed::LinkId id)
+{
+  for(Link &link : view.links)
+    if(link.ID == id)
+      return &link;
+  return nullptr;
+}
+
+Pin *Viewer::Impl::FindPin(ed::PinId id)
+{
+  if(!id)
+    return nullptr;
+
+  for(Node &node : view.nodes)
+  {
+    for(Pin &pin : node.Inputs)
+      if(pin.ID == id)
+        return &pin;
+
+    for(Pin &pin : node.Outputs)
+      if(pin.ID == id)
+        return &pin;
+  }
+
+  return nullptr;
+}
+
+void Viewer::Impl::RebuildEditor()
+{
+  ed::Config config;
+  config.SettingsFile = nullptr;
+  editor.reset(ed::CreateEditor(&config));
+  ed::SetCurrentEditor(editor.get());
+
+  resetRequested = false;
+  highlightId = 0;
+  contextNodeId = 0;
+  contextPinId = 0;
+  contextLinkId = 0;
+  view = {};
+  linkedPins.clear();
+  const auto *graph = graphModel.current_graph();
+  layoutPending = graph != nullptr;
+  // Measure nodes, apply group sizes, then fit the final bounds.
+  framesUntilFit = layoutPending ? 3 : 0;
+  if(!graph)
+    return;
+
+  int nextId = 1;
+  statescript_view::BuildGraph(view, *graph, nextId);
+  for(const Link &link : view.links)
+  {
+    linkedPins.insert(link.StartPinID.AsPointer());
+    linkedPins.insert(link.EndPinID.AsPointer());
+  }
+}
+
+void Viewer::Impl::DrawGraphSelector()
+{
+  const statescript::Database &database = graphModel.database();
   if(!database.loaded || database.graphs.empty())
     return;
 
   const int graphCount = static_cast<int>(database.graphs.size());
-  const int current = std::clamp(g_nv.graphModel.selected_array_index(), 0, graphCount - 1);
+  const int current = std::clamp(graphModel.selected_array_index(), 0, graphCount - 1);
   const statescript::Graph &currentGraph = database.graphs[static_cast<size_t>(current)];
 
   std::string display = "Graph [" + std::to_string(current) + "] id " +
@@ -436,7 +167,6 @@ void DrawGraphSelector()
   ImGui::SetNextItemWidth(270.0f);
   if(ImGui::BeginCombo("##graph_selector", display.c_str(), ImGuiComboFlags_HeightLarge))
   {
-    static char filter[64] = "";
     ImGui::SetNextItemWidth(-1.0f);
     ImGui::InputText("##graph_filter", filter, sizeof(filter));
     ImGui::BeginChild("##graph_list", ImVec2(0.0f, 320.0f), false,
@@ -461,8 +191,8 @@ void DrawGraphSelector()
 
       if(ImGui::Selectable(entry.c_str(), i == current))
       {
-        g_nv.graphModel.SelectArrayIndex(i);
-        g_nv.resetRequested = true;
+        graphModel.SelectArrayIndex(i);
+        resetRequested = true;
         ImGui::CloseCurrentPopup();
       }
     }
@@ -472,20 +202,20 @@ void DrawGraphSelector()
   }
 }
 
-Node *FindStatescriptNodeByInput()
+Node *Viewer::Impl::FindStatescriptNodeByInput()
 {
-  if(g_nv.nodeIdInput[0] == '\0')
+  if(nodeIdInput[0] == '\0')
     return nullptr;
   char *end = nullptr;
-  const long long value = std::strtoll(g_nv.nodeIdInput, &end, 0);
-  if(end == g_nv.nodeIdInput || *end != '\0')
+  const long long value = std::strtoll(nodeIdInput, &end, 0);
+  if(end == nodeIdInput || *end != '\0')
     return nullptr;
-  for(Node &node : g_nv.view.nodes)
+  for(Node &node : view.nodes)
   {
     if(node.Type != NodeType::Statescript)
       continue;
-    const long long candidate = g_nv.nodeIdMode == 0   ? node.SsItem
-                                : g_nv.nodeIdMode == 1 ? node.SsUid
+    const long long candidate = nodeIdMode == 0   ? node.SsItem
+                                : nodeIdMode == 1 ? node.SsUid
                                                        : node.SsRid;
     if(candidate == value)
       return &node;
@@ -493,10 +223,10 @@ Node *FindStatescriptNodeByInput()
   return nullptr;
 }
 
-void DrawToolbar()
+void Viewer::Impl::DrawToolbar()
 {
-  const bool statescriptAvailable = g_nv.graphModel.database().loaded &&
-                                    !g_nv.graphModel.database().graphs.empty();
+  const bool statescriptAvailable = graphModel.database().loaded &&
+                                    !graphModel.database().graphs.empty();
 
   ImGui::TextDisabled("Statescript 璺?game_graphs");
   if(statescriptAvailable)
@@ -512,23 +242,23 @@ void DrawToolbar()
   ImGui::SameLine();
   if(ImGui::Button("Show Flow"))
   {
-    for(Link &link : g_nv.view.links)
+    for(Link &link : view.links)
       ed::Flow(link.ID);
   }
 
   ImGui::SameLine();
-  ImGui::Checkbox("Ordinals", &g_nv.showOrdinals);
+  ImGui::Checkbox("Ordinals", &showOrdinals);
 
   ImGui::SameLine();
   if(ImGui::Button("Reset Layout"))
-    g_nv.resetRequested = true;
+    resetRequested = true;
 
   ImGui::SameLine();
   if(ImGui::Button("Reload data"))
   {
-    g_nv.graphModel.Reload();
-    g_nv.statescriptHighlightNode = 0;
-    g_nv.resetRequested = true;
+    graphModel.Reload();
+    highlightId = 0;
+    resetRequested = true;
   }
 
   // Jump to / highlight a node by Item (pos), UID or RID.
@@ -536,10 +266,10 @@ void DrawToolbar()
   ImGui::SameLine();
   static const char *const kIdModes[] = {"Item", "UID", "RID"};
   ImGui::SetNextItemWidth(86.0f);
-  ImGui::Combo("##node_id_mode", &g_nv.nodeIdMode, kIdModes, IM_ARRAYSIZE(kIdModes));
+  ImGui::Combo("##node_id_mode", &nodeIdMode, kIdModes, IM_ARRAYSIZE(kIdModes));
   ImGui::SameLine();
   ImGui::SetNextItemWidth(96.0f);
-  ImGui::InputText("##node_id_input", g_nv.nodeIdInput, sizeof(g_nv.nodeIdInput),
+  ImGui::InputText("##node_id_input", nodeIdInput, sizeof(nodeIdInput),
                    ImGuiInputTextFlags_CharsDecimal);
   ImGui::SameLine();
   if(ImGui::Button("Go"))
@@ -555,69 +285,46 @@ void DrawToolbar()
   if(ImGui::Button("Highlight"))
   {
     if(Node *node = FindStatescriptNodeByInput())
-      g_nv.statescriptHighlightNode = node->ID;
+      highlightId = node->ID;
   }
-  if(g_nv.statescriptHighlightNode)
+  if(highlightId)
   {
     ImGui::SameLine();
     if(ImGui::Button("Clear Highlight"))
-      g_nv.statescriptHighlightNode = 0;
+      highlightId = 0;
   }
 
   ImGui::TextDisabled("%d rendered nodes, %d links, %.0f FPS",
-                      static_cast<int>(g_nv.view.nodes.size()),
-                      static_cast<int>(g_nv.view.links.size()), ImGui::GetIO().Framerate);
+                      static_cast<int>(view.nodes.size()),
+                      static_cast<int>(view.links.size()), ImGui::GetIO().Framerate);
 
-  if(CurrentStatescriptGraph())
+  if(const auto *current = graphModel.current_graph())
   {
-    const statescript::Graph &graph = *CurrentStatescriptGraph();
+    const auto &graph = *current;
     ImGui::TextDisabled(
         "graph [%d] id %d  璺? %d nodes, %d links, %d sockets, %d containers%s",
         graph.arrayIndex, graph.index, static_cast<int>(graph.nodes.size()),
         static_cast<int>(graph.links.size()), graph.socketCount, graph.containerCount,
         graph.isRoot ? "  璺? root" : "");
 
-    const statescript::Database &database = g_nv.graphModel.database();
+    const statescript::Database &database = graphModel.database();
     ImGui::TextDisabled("%s  璺? %d graphs (%d loaded), %d nodes, %d sockets loaded",
                         database.path.c_str(), database.graphCount,
                         database.loadedGraphCount, database.totalNodes,
                         database.totalSockets);
   }
 
-  if(!g_nv.graphModel.database().error.empty())
+  if(!graphModel.database().error.empty())
     ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.45f, 1.0f), "game_graphs: %s",
-                       g_nv.graphModel.database().error.c_str());
+                       graphModel.database().error.c_str());
 
-  if(g_nv.graphModel.database().loaded && !g_nv.graphModel.database().schemaLoaded &&
-     !g_nv.graphModel.database().schemaError.empty())
+  if(graphModel.database().loaded && !graphModel.database().schemaLoaded &&
+     !graphModel.database().schemaError.empty())
     ImGui::TextColored(ImVec4(1.0f, 0.80f, 0.30f, 1.0f), "stu schema: %s",
-                       g_nv.graphModel.database().schemaError.c_str());
+                       graphModel.database().schemaError.c_str());
 }
 
-// The result of QueryNewLink is always a start pin and an end pin; the example
-// highlights the pin the link is being dragged from. Kept as a helper so both
-// the "node creation" and "link creation" paths use the same lookup.
-Pin *ResolveDraggedPin()
-{
-  return FindPin(g_nv.draggedLinkPinId);
-}
-
-// =============================================================================
-// Node rendering - blueprint/simple nodes (BlueprintNodeBuilder), tree nodes,
-// Houdini nodes and comment groups. Layout code follows the example.
-// =============================================================================
-
-
-
-
-
-
-// =============================================================================
-// Popups: create / delete / context menus (ported from the example)
-// =============================================================================
-
-
-void DrawContextMenus()
+void Viewer::Impl::DrawContextMenus()
 {
   ed::Suspend();
 
@@ -625,7 +332,7 @@ void DrawContextMenus()
 
   if(ImGui::BeginPopup("Node Context Menu"))
   {
-    Node *node = FindNode(g_nv.contextNodeId);
+    Node *node = FindNode(contextNodeId);
 
     ImGui::TextUnformatted("Node Context Menu");
     ImGui::Separator();
@@ -654,16 +361,13 @@ void DrawContextMenus()
       }
     }
     else
-      ImGui::Text("Unknown node: %p", g_nv.contextNodeId.AsPointer());
-    ImGui::Separator();
-    if(!g_nv.readOnly && ImGui::MenuItem("Delete"))
-      ed::DeleteNode(g_nv.contextNodeId);
+      ImGui::Text("Unknown node: %p", contextNodeId.AsPointer());
     ImGui::EndPopup();
   }
 
   if(ImGui::BeginPopup("Pin Context Menu"))
   {
-    Pin *pin = FindPin(g_nv.contextPinId);
+    Pin *pin = FindPin(contextPinId);
 
     ImGui::TextUnformatted("Pin Context Menu");
     ImGui::Separator();
@@ -685,14 +389,14 @@ void DrawContextMenus()
       }
     }
     else
-      ImGui::Text("Unknown pin: %p", g_nv.contextPinId.AsPointer());
+      ImGui::Text("Unknown pin: %p", contextPinId.AsPointer());
 
     ImGui::EndPopup();
   }
 
   if(ImGui::BeginPopup("Link Context Menu"))
   {
-    Link *link = FindLink(g_nv.contextLinkId);
+    Link *link = FindLink(contextLinkId);
 
     ImGui::TextUnformatted("Link Context Menu");
     ImGui::Separator();
@@ -703,10 +407,7 @@ void DrawContextMenus()
       ImGui::Text("To: %p", link->EndPinID.AsPointer());
     }
     else
-      ImGui::Text("Unknown link: %p", g_nv.contextLinkId.AsPointer());
-    ImGui::Separator();
-    if(!g_nv.readOnly && ImGui::MenuItem("Delete"))
-      ed::DeleteLink(g_nv.contextLinkId);
+      ImGui::Text("Unknown link: %p", contextLinkId.AsPointer());
     ImGui::EndPopup();
   }
 
@@ -715,25 +416,16 @@ void DrawContextMenus()
   ed::Resume();
 }
 
-
-
-void DrawEditorContent()
+void Viewer::Impl::DrawEditorContent()
 {
-  // Pins incompatible with the link currently being dragged are dimmed, just
-  // like in the example. The pin is resolved by id, so inserting/erasing
-  // nodes cannot leave a dangling pointer behind.
-  Pin *newLinkPin = ResolveDraggedPin();
-
   ed::Begin("Node editor");
   {
     ImVec2 cursorTopLeft = ImGui::GetCursorScreenPos();
 
-    util::BlueprintNodeBuilder builder;
+    statescript_view::DrawNodes(view, linkedPins);
+    statescript_view::DrawGroups(view);
 
-    statescript_view::DrawNodes(g_nv.view, newLinkPin, g_nv.linkedPins, CanCreateLink);
-    statescript_view::DrawGroups(g_nv.view);
-
-    for(Link &link : g_nv.view.links)
+    for(Link &link : view.links)
       ed::Link(link.ID, link.StartPinID, link.EndPinID, link.Color, 2.0f);
 
     ImGui::SetCursorScreenPos(cursorTopLeft);
@@ -741,14 +433,11 @@ void DrawEditorContent()
 
   ed::Suspend();
 
-  ImVec2 openPopupPosition = ImGui::GetMousePos();
-  g_nv.openPopupPosition = openPopupPosition;
-
-  if(ed::ShowNodeContextMenu(&g_nv.contextNodeId))
+  if(ed::ShowNodeContextMenu(&contextNodeId))
     ImGui::OpenPopup("Node Context Menu");
-  else if(ed::ShowPinContextMenu(&g_nv.contextPinId))
+  else if(ed::ShowPinContextMenu(&contextPinId))
     ImGui::OpenPopup("Pin Context Menu");
-  else if(ed::ShowLinkContextMenu(&g_nv.contextLinkId))
+  else if(ed::ShowLinkContextMenu(&contextLinkId))
     ImGui::OpenPopup("Link Context Menu");
 
   ed::Resume();
@@ -756,49 +445,15 @@ void DrawEditorContent()
   DrawContextMenus();
 }
 
-}    // namespace
-
-// =============================================================================
-// Public API
-namespace node_viewer
+void Viewer::Impl::Draw()
 {
-void Init()
-{
-  if(g_nv.editor)
-    DestroyEditor();
-
-  g_nv.graphModel.SetDatabase(statescript::Database());
-  g_nv.view.groups.clear();
-  g_nv.linkedPins.clear();
-  g_nv.statescriptLayoutPending = false;
-  g_nv.statescriptHighlightNode = 0;
-  g_nv.graphModel.Load(std::string());
-
-  CreateEditor();
-}
-
-void Shutdown() { DestroyEditor(); }
-
-void Draw()
-{
-  if(!g_nv.editor)
-  {
-    ImGui::TextUnformatted("Node viewer is not initialised.");
-    return;
-  }
-
-  ed::SetCurrentEditor(g_nv.editor);
-
+  EditorScope scope;
+  ed::SetCurrentEditor(editor.get());
   DrawToolbar();
+  if(resetRequested)
+    RebuildEditor();
 
-  if(g_nv.resetRequested)
-  {
-    g_nv.resetRequested = false;
-    DestroyEditor();
-    CreateEditor();
-  }
-
-  if(g_nv.framesUntilFit > 0 && --g_nv.framesUntilFit == 0 &&
+  if(framesUntilFit > 0 && --framesUntilFit == 0 &&
      ed::GetNodeCount() > 0)
     ed::NavigateToContent();
 
@@ -809,19 +464,19 @@ void Draw()
   // Node sizes are only known after the nodes were submitted once; fit the
   // statescript graph then. The view is zoomed to the content on the next
   // frame, after the new positions have been applied.
-  if(g_nv.statescriptLayoutPending)
+  if(layoutPending)
   {
-    if(const auto *graph = CurrentStatescriptGraph())
-      statescript_layout::LayoutGraph(g_nv.view, *graph);
-    g_nv.statescriptLayoutPending = false;
+    if(const auto *graph = graphModel.current_graph())
+      statescript_layout::LayoutGraph(view, *graph);
+    layoutPending = false;
   }
 
   auto editorMin = ImGui::GetItemRectMin();
   auto editorMax = ImGui::GetItemRectMax();
 
-  if(g_nv.statescriptHighlightNode)
+  if(highlightId)
   {
-    if(Node *highlight = FindNode(g_nv.statescriptHighlightNode))
+    if(Node *highlight = FindNode(highlightId))
     {
       ImDrawList *drawList = ImGui::GetWindowDrawList();
       drawList->PushClipRect(editorMin, editorMax);
@@ -840,11 +495,11 @@ void Draw()
     }
     else
     {
-      g_nv.statescriptHighlightNode = 0;
+      highlightId = 0;
     }
   }
 
-  if(g_nv.showOrdinals)
+  if(showOrdinals)
   {
     int nodeCount = ed::GetNodeCount();
     std::vector<ed::NodeId> orderedNodeIds;
@@ -879,4 +534,29 @@ void Draw()
     drawList->PopClipRect();
   }
 }
-}    // namespace node_viewer
+
+Viewer::Viewer() = default;
+Viewer::~Viewer() = default;
+
+void Viewer::Init()
+{
+  EditorScope scope;
+  impl_ = std::make_unique<Impl>();
+  impl_->graphModel.Load({});
+  impl_->RebuildEditor();
+}
+
+void Viewer::Shutdown() { impl_.reset(); }
+
+void Viewer::Draw()
+{
+  if(!impl_)
+  {
+    ImGui::TextUnformatted("Node viewer is not initialised.");
+    return;
+  }
+  ImGui::PushID(this);
+  impl_->Draw();
+  ImGui::PopID();
+}
+} // namespace node_viewer

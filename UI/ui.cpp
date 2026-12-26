@@ -18,6 +18,7 @@
 // =============================================================================
 #include "node_viewer.hpp"
 namespace {
+node_viewer::Viewer g_Viewer;
 bool g_Visible = true;
 bool g_ShowDemoWindow = false;
 float g_WindowScale = 1.0f;
@@ -53,12 +54,12 @@ void DrawMenu(const overlay_ui::FrameInfo &info,
   }
   ImGui::End();
 
-  // The node editor demo has its own window so the hook-manager window stays
+  // The StateScript viewer has its own window so the hook-manager window stays
   // readable. ImGui remembers both windows' positions/sizes for the session.
   ImGui::SetNextWindowSize(ImVec2(1000.0f, 720.0f), ImGuiCond_FirstUseEver);
   ImGui::SetNextWindowPos(ImVec2(740.0f, 40.0f), ImGuiCond_FirstUseEver);
   if (ImGui::Begin("nodeView")) {
-    node_viewer::Draw();
+    g_Viewer.Draw();
   }
   ImGui::End();
   g_Visible = visible;
@@ -105,12 +106,12 @@ void Init() {
   xscale = GetWindowScale(d3d11hooks::GetGameWindow())*1.5;
   ImGui::GetIO().FontGlobalScale = xscale;
   g_WindowScale = xscale;
-  node_viewer::Init();
+  g_Viewer.Init();
 }
 
 void Shutdown() {
   if (ImGui::GetCurrentContext()) {
-    node_viewer::Shutdown();
+    g_Viewer.Shutdown();
     ImGui::DestroyContext();
   }
 }

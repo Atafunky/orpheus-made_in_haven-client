@@ -86,8 +86,6 @@ struct ViewState
 };
 
 void BuildGraph(ViewState &view, const statescript::Graph &graph, int &nextId);
-using CanLink = bool (*)(Pin *, Pin *);
-void DrawNodes(ViewState &view, const Pin *draggedPin, const std::unordered_set<void *> &linkedPins,
-               CanLink canLink);
+void DrawNodes(ViewState &view, const std::unordered_set<void *> &linkedPins);
 void DrawGroups(ViewState &view);
 } // namespace statescript_view

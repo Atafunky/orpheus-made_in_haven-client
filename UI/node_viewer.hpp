@@ -1,26 +1,25 @@
 #pragma once
 
-// =============================================================================
-// node_viewer.hpp - shared StateScript graph view for the overlay DLL and
-// standalone UI test executable.
-//
-// The view is renderer-agnostic: it only needs an active ImGui context and is
-// used by both UI/ui.cpp and tests/node_viewer_test.cpp.
-//
-// The node widgets themselves are the blueprint utilities copied from
-// imgui-node-editor/examples/blueprints-example into UI/utilities/.
-// =============================================================================
+#include <memory>
 
 namespace node_viewer
 {
-// Creates the node editor and populates it with the demo graph. Call once,
-// after ImGui::CreateContext() and before the first frame.
-void Init();
+// One read-only StateScript viewer per host window. Keep the ImGui context
+// alive through Shutdown() or destruction, whichever releases the editor.
+class Viewer
+{
+public:
+  Viewer();
+  ~Viewer();
+  Viewer(const Viewer &) = delete;
+  Viewer &operator=(const Viewer &) = delete;
 
-// Destroys the editor and the demo graph. Call before ImGui::DestroyContext().
-void Shutdown();
+  void Init();
+  void Shutdown();
+  void Draw(); // Inside an active ImGui window.
 
-// Draws the toolbar and the node editor inside the current ImGui window.
-// Call between ImGui::NewFrame() and ImGui::Render().
-void Draw();
-}    // namespace node_viewer
+private:
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
+};
+} // namespace node_viewer

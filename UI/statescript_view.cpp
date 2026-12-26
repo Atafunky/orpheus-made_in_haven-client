@@ -36,8 +36,7 @@ void DrawPin(const Pin &pin, bool connected, int alpha)
 }
 } // namespace
 
-void DrawNodes(ViewState &view, const Pin *draggedPin, const std::unordered_set<void *> &linkedPins,
-               CanLink canLink)
+void DrawNodes(ViewState &view, const std::unordered_set<void *> &linkedPins)
 {
   util::BlueprintNodeBuilder builder;
   for(Node &node : view.nodes)
@@ -55,29 +54,20 @@ void DrawNodes(ViewState &view, const Pin *draggedPin, const std::unordered_set<
 
     for(Pin &pin : node.Inputs)
     {
-      float alpha = ImGui::GetStyle().Alpha;
-      if(draggedPin && canLink && !canLink(const_cast<Pin *>(draggedPin), &pin) && draggedPin != &pin)
-        alpha *= 48.0f / 255.0f;
       builder.Input(pin.ID);
-      ImGui::PushStyleVar(ImGuiStyleVar_Alpha, alpha);
       DrawPin(pin, linkedPins.find(pin.ID.AsPointer()) != linkedPins.end(),
-              static_cast<int>(alpha * 255));
+              static_cast<int>(ImGui::GetStyle().Alpha * 255));
       ImGui::Spring(0);
       if(!pin.Name.empty())
       {
         ImGui::TextUnformatted(pin.Name.c_str());
         ImGui::Spring(0);
       }
-      ImGui::PopStyleVar();
       builder.EndInput();
     }
 
     for(Pin &pin : node.Outputs)
     {
-      float alpha = ImGui::GetStyle().Alpha;
-      if(draggedPin && canLink && !canLink(const_cast<Pin *>(draggedPin), &pin) && draggedPin != &pin)
-        alpha *= 48.0f / 255.0f;
-      ImGui::PushStyleVar(ImGuiStyleVar_Alpha, alpha);
       builder.Output(pin.ID);
       if(!pin.Name.empty())
       {
@@ -86,8 +76,7 @@ void DrawNodes(ViewState &view, const Pin *draggedPin, const std::unordered_set<
       }
       ImGui::Spring(0);
       DrawPin(pin, linkedPins.find(pin.ID.AsPointer()) != linkedPins.end(),
-              static_cast<int>(alpha * 255));
-      ImGui::PopStyleVar();
+              static_cast<int>(ImGui::GetStyle().Alpha * 255));
       builder.EndOutput();
     }
     builder.End();
