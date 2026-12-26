@@ -24,7 +24,7 @@
 #include <imgui_internal.h>
 #include <imgui_node_editor.h>
 
-#include "UI/statescript_view.hpp"
+#include "UI/statescript_layout.hpp"
 #include "UI/graph_view_model.hpp"
 #include "UI/debug_session.hpp"
 #include "UI/utilities/builders.h"
@@ -1309,7 +1309,7 @@ void Draw()
   // statescript graph then. The view is zoomed to the content on the next
   // frame, after the new positions have been applied.
   if(g_nv.statescriptLayoutPending)
-    LayoutStatescriptGraph();
+    statescript_layout::LayoutGraph(g_nv.view, graph);
 
   auto editorMin = ImGui::GetItemRectMin();
   auto editorMax = ImGui::GetItemRectMax();

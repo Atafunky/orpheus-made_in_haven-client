@@ -77,6 +77,8 @@ add_library(d3d11_imgui_hook SHARED
         UI/statescript_view.hpp
         UI/statescript_view.cpp
         UI/statescript_graph_builder.cpp
+        UI/statescript_layout.hpp
+        UI/statescript_layout.cpp
         ${IMGUI_SOURCES}
         UI/utils.cpp
 
@@ -130,6 +132,8 @@ if(IMGUI_OVERLAY_BUILD_NODE_VIEWER_TEST)
                 UI/statescript_view.hpp
                 UI/statescript_view.cpp
                 UI/statescript_graph_builder.cpp
+        UI/statescript_layout.hpp
+        UI/statescript_layout.cpp
                 stu/def.h
                 stu/def.cpp
                 stu/expr.h
