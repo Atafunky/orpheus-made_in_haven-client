@@ -25,6 +25,8 @@
 #include <imgui_node_editor.h>
 
 #include "UI/statescript_graph.hpp"
+#include "UI/graph_view_model.hpp"
+#include "UI/debug_session.hpp"
 #include "UI/utilities/builders.h"
 #include "UI/utilities/widgets.h"
 
@@ -171,6 +173,8 @@ struct DemoState
   // available.
   GraphMode graphMode = GraphMode::BlueprintDemo;
   statescript::Database statescriptDatabase;
+  statescript::GraphViewModel graphModel;
+  statescript::DebugSession debugSession;
   int statescriptGraphIndex = 11;    // position in Database::graphs
   bool statescriptLayoutPending = false;
   std::vector<ed::NodeId> statescriptNodeIds;    // same order as Graph::nodes

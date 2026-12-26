@@ -73,6 +73,7 @@ add_library(d3d11_imgui_hook SHARED
         UI/statescript_graph.cpp
         UI/graph_view_model.hpp
         UI/graph_view_model.cpp
+        UI/debug_session.hpp
         ${IMGUI_SOURCES}
         UI/utils.cpp
 
@@ -122,6 +123,7 @@ if(IMGUI_OVERLAY_BUILD_NODE_VIEWER_TEST)
                 UI/statescript_graph.cpp
                 UI/graph_view_model.hpp
                 UI/graph_view_model.cpp
+                UI/debug_session.hpp
                 stu/def.h
                 stu/def.cpp
                 stu/expr.h
