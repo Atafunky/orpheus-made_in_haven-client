@@ -57,6 +57,16 @@ public:
     return it == states_.end() ? nullptr : &it->second;
   }
 
+  const RuntimeNodeState *FindNode(std::uint64_t targetId, std::uint64_t instanceId,
+                                   int nodeItem) const
+  {
+    const auto *instance = FindInstance(targetId, instanceId);
+    if(!instance)
+      return nullptr;
+    const auto it = instance->find(nodeItem);
+    return it == instance->end() ? nullptr : &it->second;
+  }
+
   void ClearTarget(std::uint64_t targetId)
   {
     for(auto it = states_.begin(); it != states_.end();)
