@@ -1,0 +1,640 @@
+# StateScript node display names for the node viewer
+# Format: <STU class name><TAB><possible node name>
+# Source: ORPHEUS 1.74.0.0.104319 runtime dispatch/catalog + best-effort inference.
+# Only node titles matching STU_<8 uppercase hex digits> use this mapping.
+# Lines starting with # are ignored; edit or extend freely.
+
+STUStateDataFlowMapping	Data Flow Mapping
+STUStatescriptState	Base State
+STUStatescriptStateAbility	Ability State
+STUStatescriptStateAnim	Animation State
+STUStatescriptStateAnimatedCamera	Animated Camera
+STUStatescriptStateBlinkEffect	Teleport Effect
+STUStatescriptStateBooleanSwitch	Boolean Switch
+STUStatescriptStateChaseVar	Chase Variable
+STUStatescriptStateCombatModFilter	Combat Modifier / Outgoing Damage Filter
+STUStatescriptStateCosmeticEntity	Cosmetic Entity
+STUStatescriptStateCreateEntity	Base State
+STUStatescriptStateDataFlowMapping	Data Flow Mapping State
+STUStatescriptStateDeflectProjectiles	Deflect Projectiles
+STUStatescriptStateGameMessageEntry	Game Message Receiver / Boss Pause Receiver
+STUStatescriptStateGamePadVibration	Gamepad Vibration
+STUStatescriptStateHealthPool	Health Pool / Capacity Pool
+STUStatescriptStateLogicalButton	Logical Button Hold
+STUStatescriptStateModifyHealth	Modify Health
+STUStatescriptStateMoveTo	Move To
+STUStatescriptStatePet	Pet
+STUStatescriptStatePhysicsExplosion	Physics Explosion
+STUStatescriptStateRayCast	Ray Cast
+STUStatescriptStateShockwave	Shockwave
+STUStatescriptStateStack	Priority Stack
+STUStatescriptStateSubScript	SubScript
+STUStatescriptStateTrackRay	Ground Ray / Summoner Beam Ray
+STUStatescriptStateTrackTargets	Tracked / View / Empty Targets
+STUStatescriptStateUXPresenter	Base State
+STUStatescriptStateWait	Wait
+STUStatescriptStateWeaponVolley	Weapon Volley
+STU_008D30B1	Target Amount Action
+STU_00F3426A	Runtime Plain State
+STU_01178155	Active Query
+STU_026ED8D3	Hero Override
+STU_02C1DDC9	Retail Field-Driven State
+STU_03426D92	Retail Field-Driven State
+STU_04772F44	Retail Field-Driven Action
+STU_06049168	Runtime Plain State
+STU_064A9E0D	Runtime Forward Action
+STU_064D4DE7	Retail Field-Driven State
+STU_066B4605	AI Weapon Override
+STU_06AB2ECE	Spatial Binding State
+STU_083A7613	Retail Field-Driven State
+STU_08D6BA6E	Raycast Action
+STU_091261D3	Retail Field-Driven Action
+STU_09A38079	Retail Field-Driven State
+STU_0A6BE10E	Living Body Array / Filter Array
+STU_0A7690BB	UX Presenter
+STU_0B0BABC6	Runtime Forward Action
+STU_0B22A48A	Retail Field-Driven State
+STU_0B4D7DC7	Runtime Plain State
+STU_0B9B1BEA	Entity Command Action
+STU_0BDBC7B2	Remote Set Variable
+STU_0C3A5D53	Presentation Base State
+STU_0C4D460C	AI Tactic
+STU_0D146B78	Retail Field-Driven State
+STU_0DB9E66B	Entity Status (mode 0)
+STU_0E4B9278	Retail Field-Driven State
+STU_0E82BA31	Retail Field-Driven State
+STU_0E872701	AI Tactic
+STU_0E913A0B	Retail Field-Driven State
+STU_0EFA924A	AI Tactic
+STU_0F647E55	Assign Team Action
+STU_0FAD550D	Retail Field-Driven State
+STU_0FC6DAEA	POTG Score Credit Action
+STU_100EF8C2	Game Message Action
+STU_109D2FB6	Retail Field-Driven State
+STU_109F9DE0	Retail Field-Driven State
+STU_1113EBD5	Join Inputs Gate
+STU_12F037C4	Sync Variables
+STU_12F5D52D	Batch Set Variables
+STU_1308AA6A	Velocity Scale Speed Row
+STU_14611C1B	Encounter Base State
+STU_1470EF32	Send Game Message
+STU_147B34C6	Forward Action
+STU_15497AFF	Retail Field-Driven State
+STU_15F1260F	Entity Status (mode 0)
+STU_160F2578	Static Target State
+STU_1623C620	Retail Field-Driven State
+STU_17CDBE5B	Retail Field-Driven State
+STU_187D5125	Stop Ability Action
+STU_194D744E	Move To
+STU_1973FD2E	Retail Field-Driven State
+STU_1A74D480	Retail Field-Driven State
+STU_1B0E6B4D	Runtime Plain State
+STU_1B2CD7F2	Sync Variables
+STU_1B93D61B	Modifier Control
+STU_1C2CC6D5	Clear Array
+STU_1CBE1CD3	AI Tactic
+STU_1CDC2903	Retail Field-Driven State
+STU_1D177866	Retail Field-Driven Action
+STU_1E04B9D0	Retail Field-Driven State
+STU_1E0773EB	UX Presenter
+STU_1E356736	Kinematics Control (mode 8)
+STU_1F2DB0E9	Target Amount Action
+STU_1F5ED928	Timed Position State
+STU_200B27C5	Encounter Base State
+STU_20E18047	Velocity Clamp Speed Row
+STU_20F2BE41	Retail Field-Driven State
+STU_2107AF60	Retail Field-Driven State
+STU_22926252	Exit Instance Action
+STU_22A41FC8	Retail Field-Driven State
+STU_23321C1D	Retail Field-Driven Action
+STU_233CCBB6	Retail Field-Driven State
+STU_23519EF1	Retail Field-Driven Action
+STU_236136A0	Retail Field-Driven State
+STU_237C535A	Retail Field-Driven State
+STU_239B1E64	Retail Field-Driven State
+STU_23A00A53	Explosion Contact / Contact Sweep
+STU_23EE021C	Retail Field-Driven State
+STU_250A27EF	Target SubScript
+STU_25CBEFB0	Modifier Control
+STU_2685961F	Retail Field-Driven State
+STU_26A8F1EE	Retail Field-Driven Action
+STU_26AFE55F	Retail Field-Driven State
+STU_26B87F59	Retail Field-Driven State
+STU_26CC910A	Retail Field-Driven Action
+STU_274FF373	Modifier Control
+STU_27EF0D60	Retail Field-Driven Action
+STU_2822F33B	Retail Field-Driven State
+STU_28839E23	Runtime Plain State
+STU_28CE1C0C	Retail Field-Driven State
+STU_29971B9F	Retail Field-Driven State
+STU_2AA4FC1E	Retail Field-Driven State
+STU_2AD65947	UX Presenter
+STU_2C18F116	AI Tactic
+STU_2D3E64AB	Retail Field-Driven State
+STU_2D5C4AF5	Entity Status (mode 0)
+STU_2E36F25D	Retail Field-Driven State
+STU_2F07848F	Cinematic Time Scale
+STU_2F0CC570	Retail Field-Driven State
+STU_2F4E2E3F	Watch
+STU_30004D04	Retail Field-Driven State
+STU_30667BB6	Frame Wait State
+STU_31582392	AI Tactic
+STU_316CFEF2	Movement Modifier
+STU_31B86E62	Retail Field-Driven State
+STU_3201EC4B	Retail Field-Driven State
+STU_3218BAEB	Frame Capture Forward Action
+STU_3387AB5D	Condition Branch
+STU_338EF609	Retail Field-Driven State
+STU_33A46033	Entity Control State
+STU_33E40281	AI Tactic
+STU_346ABAC0	Retail Field-Driven State
+STU_353AF1A9	Entity Status (mode 0)
+STU_356628FC	AI Tactic
+STU_3587F62D	Retail Field-Driven State
+STU_35E573E5	Modifier Control
+STU_3618B2A9	Retail Field-Driven Action
+STU_369E8692	Retail Field-Driven State
+STU_37072672	Sync Variables
+STU_370ED03B	Retail Field-Driven Action
+STU_3716E1D4	Modifier Control
+STU_37D754C8	SubScript
+STU_38EE1100	Send Game Message
+STU_3A276B3A	Conditional Send Game Message
+STU_3BA03E3C	Retail Field-Driven State
+STU_3BC72DE1	Roll Movement Parameter
+STU_3C319AE4	Runtime Plain State
+STU_3C4ABA2A	Retail Field-Driven State
+STU_3CEFDC40	Retail Field-Driven Action
+STU_3D419B63	Voice Category Action
+STU_3DC4B3B5	Retail Field-Driven State
+STU_3E5D9838	Frame Capture Forward Action
+STU_3F2E4019	Retail Field-Driven State
+STU_3F8F8A30	Retail Field-Driven State
+STU_40447ADD	Retail Field-Driven State
+STU_40E05F6B	Voice Stimulus
+STU_41484EE1	Placement Cast
+STU_41B3FC2B	Recall Rewind
+STU_4219B8FA	Retail Field-Driven State
+STU_42578342	Collect Targets
+STU_42623635	Retail Field-Driven State
+STU_42C30E4F	Retail Field-Driven State
+STU_42C34CF9	Retail Field-Driven State
+STU_431E6901	Runtime Plain State
+STU_431F3FCC	Target Aura / Deadeye / WitchStaff Effect
+STU_4326B1D9	Retail Field-Driven State
+STU_434D6E7F	Retail Field-Driven State
+STU_43994F1B	Contact Native State
+STU_43B63AD0	Base Action Forward
+STU_43DB06B1	Placement Cast
+STU_441B50E4	Self Stat Timer State
+STU_44C8FAB7	Retail Field-Driven State
+STU_44EA779A	Retail Field-Driven State
+STU_4531992F	Encounter Base State
+STU_459580F2	Retail Field-Driven State
+STU_45D3C742	Entity Attach
+STU_4635C5E2	Velocity Add Vector Row
+STU_473549CA	AI Control Override
+STU_474242FA	Retail Field-Driven State
+STU_4773DA56	Kinematics Control (mode 4)
+STU_491F6FF1	Runtime Plain State
+STU_4988FCB3	UX Presenter
+STU_49D35243	Retail Field-Driven State
+STU_49FE0019	Presentation Base State
+STU_4A4BEDAA	Entity Command Action
+STU_4A664DF7	Retail Field-Driven State
+STU_4A67370F	Retail Field-Driven State
+STU_4B543F0E	Retail Field-Driven State
+STU_4BBC5D09	Static Ray Trace
+STU_4BD2E886	Phase Transition
+STU_4C3509FB	Array Insert
+STU_4C96470A	Placement Selector
+STU_4CCB0863	Retail Field-Driven State
+STU_4D076571	Modifier Control
+STU_4DC4723E	Retail Field-Driven Action
+STU_4DCDA966	Entity Status (mode 0)
+STU_4E2BCAAB	Elapsed Time Branch
+STU_4EC1CBD9	Retail Field-Driven State
+STU_4F33D422	Retail Field-Driven State
+STU_501733D7	Retail Field-Driven State
+STU_50A4471B	Retail Field-Driven State
+STU_51100004	AI Tactic
+STU_51BBFB1B	Modifier Control
+STU_523EE38D	Corpse Retirement Action
+STU_531AA630	Encounter Base State
+STU_531AE5E5	Target SubScript
+STU_535F09AC	Retail Field-Driven State
+STU_54274640	AI Tactic
+STU_54414124	Retail Field-Driven Action
+STU_545AB3B8	Forward Action (No-op)
+STU_54A1A6B6	Kinematics Control (mode 6)
+STU_54BBC96C	Retail Field-Driven State
+STU_54DEC953	Retail Field-Driven State
+STU_54FEB21C	Parent-Owned Timed Graph
+STU_550D0C5C	Hit Tracker
+STU_55EC7C24	Retail Field-Driven State
+STU_55F72184	Encounter Base State
+STU_5644500F	Retail Field-Driven Action
+STU_5671E063	Retail Field-Driven State
+STU_571CC72E	Graph Entry
+STU_57692020	Routed Game Message
+STU_57BDCAB6	Proximity Trigger
+STU_582E0D5F	Kinematics Control (mode 2)
+STU_58E77FC5	Local Animation Mode State
+STU_5A666B1A	Runtime Plain State
+STU_5A6F0082	Retail Field-Driven State
+STU_5AFB02C7	Entity Attach
+STU_5B025A5D	Retail Field-Driven Action
+STU_5B83CF25	Retail Field-Driven State
+STU_5BD33B3B	Retail Field-Driven Action
+STU_5C414402	Retail Field-Driven State
+STU_5D3D3F51	Retail Field-Driven State
+STU_5DF99456	Runtime Plain State
+STU_5E805B5A	Recent Input
+STU_5EAA04BB	Frame Capture Forward Action
+STU_5F887DF9	Retail Field-Driven Action
+STU_5FD84627	UX Presenter
+STU_600E3C59	AI Behavior
+STU_61159CDF	Retail Field-Driven State
+STU_6154B909	Kinematics Control (mode 8)
+STU_61B0E440	Retail Field-Driven Action
+STU_61FE0F01	Entity Attach
+STU_62120293	Retail Field-Driven State
+STU_621AF478	Target Amount Action
+STU_62755D14	UX Presenter
+STU_6294EAF5	Retail Field-Driven State
+STU_62E5EE1B	Retail Field-Driven State
+STU_631D36C3	Cosmetic Prediction Action
+STU_632B74B9	Encounter Base State
+STU_63B5FF0B	Retail Field-Driven State
+STU_63B7ADFD	Sync Variables
+STU_63D801B1	Presentation Base State
+STU_64CFBC4E	Entity Status (mode 0)
+STU_6539A10F	Retail Field-Driven State
+STU_6643BD32	Retail Field-Driven Action
+STU_67A51ED0	Retail Field-Driven State
+STU_680F6816	Entity Command Action
+STU_68788689	Retail Field-Driven State
+STU_691BFA55	Effect State
+STU_6A13CBBC	Retail Field-Driven State
+STU_6A6BBB8D	Encounter Base State
+STU_6A926B21	ForCode Synced State
+STU_6ABFF948	Retail Field-Driven State
+STU_6B68FD65	Retail Field-Driven State
+STU_6C7C71D8	Placement Cast
+STU_6C945453	Retail Field-Driven State
+STU_6CC90892	Same-Team Contact
+STU_6CF7D433	Retail Field-Driven State
+STU_6D01C0D3	Retail Field-Driven State
+STU_6D04FAC1	Runtime Plain State
+STU_6E18DEA0	Gate Animation Handle Action
+STU_6E5C5F66	Forward Action (No-op)
+STU_6E650898	Runtime Plain State
+STU_6ED4837F	Retail Field-Driven Action
+STU_6EE84378	UX Presenter
+STU_6F8D93ED	Runtime Plain State
+STU_6FEE499E	Movement Ability Reset
+STU_7106C356	Callout Action
+STU_71FE9852	Cosmetic Prediction Action
+STU_72035D44	Retail Field-Driven State
+STU_724DFBC6	Encounter Base State
+STU_72B012B8	Retail Field-Driven State
+STU_72DDE005	Entity Attach
+STU_739A3C1E	Retail Field-Driven State
+STU_744BC2A9	Retail Field-Driven State
+STU_7450D13D	Retail Field-Driven State
+STU_746F8777	Teleport Effect
+STU_748FC65A	Velocity Cap Speed Row
+STU_74B41EA0	Frame Capture Forward Action
+STU_757BBC46	Entity Status (mode 0)
+STU_75BCC7F3	Retail Field-Driven State
+STU_75C1D62C	Entity Status (mode 3)
+STU_75D1C308	Roll Movement Parameter
+STU_75DE77A6	Modifier Control
+STU_760F68AF	AI Tactic
+STU_76F3EAEF	Encounter Base State
+STU_7749680A	Runtime Plain State
+STU_77E13026	Phase Script List
+STU_78CD68B3	Retail Field-Driven State
+STU_78F71BED	Retail Field-Driven State
+STU_7947FBE4	Retail Field-Driven Action
+STU_798B41F4	Wall Climb
+STU_79A131B4	Retail Field-Driven Action
+STU_7A1151E6	Retail Field-Driven State
+STU_7B635534	Retail Field-Driven State
+STU_7B9E8909	Input Bridge State
+STU_7C2E978A	Retail Field-Driven State
+STU_7CA2FBAF	Effect State
+STU_7CB2AE01	Spatial Query
+STU_7D128945	Retail Field-Driven State
+STU_7D71FDF3	Entity Status (mode 0)
+STU_7DEB522D	Logical Button Branch
+STU_7E2CED1D	Retail Field-Driven State
+STU_7E39EDFE	Logical Button Hold
+STU_7E9A32C0	Retail Field-Driven State
+STU_7EBA8E5E	Frame Capture Forward Action
+STU_7EE0D167	Retail Field-Driven State
+STU_7EE54AAF	Retail Field-Driven State
+STU_7F06FF16	Retail Field-Driven State
+STU_7F488C3E	Retail Field-Driven State
+STU_7F5C3F95	Retail Field-Driven State
+STU_7F92205C	Retail Field-Driven State
+STU_7FAA7B74	Retail Field-Driven State
+STU_7FD861B6	Runtime Plain State
+STU_818FAE46	Target SubScript
+STU_8205F445	Retail Field-Driven State
+STU_821116A6	Array Contains Branch
+STU_82811BF6	Retail Field-Driven State
+STU_836806C8	Retail Field-Driven State
+STU_83AABF12	Retail Field-Driven State
+STU_83E28044	Retail Field-Driven State
+STU_8476404B	Retail Field-Driven State
+STU_84B48F1A	Retail Field-Driven State
+STU_8502CA73	Retail Field-Driven Action
+STU_85124386	Entity Attach
+STU_85438EDF	Frame Capture Forward Action
+STU_861D9015	Spray Placement
+STU_8665DCB5	Retail Field-Driven State
+STU_867D9CB1	Retail Field-Driven State
+STU_86A2C83C	Retail Field-Driven Action
+STU_875C9635	Entity Status (mode 0)
+STU_87621906	Encounter Base State
+STU_8785E895	AI Tactic
+STU_87A4D26D	Retail Field-Driven Action
+STU_880F03B4	Entity Status (mode 0)
+STU_8839933A	Retail Field-Driven State
+STU_88DE7AD3	Phase Handoff Action
+STU_8A8255AF	Retail Field-Driven Action
+STU_8AE03503	Retail Field-Driven State
+STU_8AEB560C	Retail Field-Driven State
+STU_8B4B379C	Grapple
+STU_8C4ECC54	Retail Field-Driven State
+STU_8CF69C20	Retail Field-Driven State
+STU_8E18E35D	Retail Field-Driven State
+STU_8F9DAB7E	Entity Command Action
+STU_8FD62912	Retail Field-Driven State
+STU_9028E035	Linked Native State
+STU_90C3BCEA	Presentation Base State
+STU_91121C01	Runtime Plain State
+STU_911594B2	Retail Field-Driven State
+STU_913C09E4	Spatial Query
+STU_9163D489	Modifier Control
+STU_918B3FA9	Encounter Base State
+STU_91EF24A9	AI Candidate
+STU_92ED01D0	Wall Climb
+STU_93088159	Encounter Base State
+STU_93B8758C	Material Native State
+STU_944A28CB	Retail Field-Driven Action
+STU_94771561	Cosmetic Prediction Action
+STU_94DAAA8C	Entity Status (mode 0)
+STU_95A0E550	Retail Field-Driven Action
+STU_95A10547	Velocity Set Vector Row
+STU_96333BBE	Spatial Binding State
+STU_967857A2	Retail Field-Driven State
+STU_96B5129D	Retail Field-Driven State
+STU_96DB5529	Modifier Control
+STU_96F1DBCF	Movement Sample
+STU_96F571ED	Retail Field-Driven State
+STU_9700865B	UX Presenter
+STU_97B1B3EC	AI Control Setting
+STU_988AAC99	AI Tactic
+STU_98C7D67E	Retail Field-Driven State
+STU_9932D728	Cosmetic Entity
+STU_9935FBC8	Cinematic Aim State
+STU_99D297FE	Retail Field-Driven Action
+STU_9AE19A4B	UX Presenter
+STU_9AF0FA80	Velocity Set Speed Row
+STU_9C109BBF	Retail Field-Driven Action
+STU_9C9A422A	Deferred State
+STU_9D36688A	Retail Field-Driven State
+STU_9D3AC7FD	Retail Field-Driven Action
+STU_9D4A25D1	Frame Capture Forward Action
+STU_9D7BF987	Presentation Base State
+STU_9D8CEE83	AI Tactic
+STU_9DABFA04	Retail Field-Driven State
+STU_9EED9FD8	Retail Field-Driven State
+STU_9F3FE778	No-op Action
+STU_9FC136D7	Retail Field-Driven State
+STU_A0CB9E6E	Retail Field-Driven State
+STU_A103C85E	Entity Status (mode 0)
+STU_A1830C5A	Retail Field-Driven State
+STU_A1B5CBD6	Runtime Plain State
+STU_A1DF3B2D	Frame Capture Forward Action
+STU_A26E172F	AI Tactic
+STU_A2FED3C1	Retail Field-Driven State
+STU_A3DC6A25	Retail Field-Driven State
+STU_A401FC20	Retail Field-Driven Action
+STU_A4368A1E	Retail Field-Driven State
+STU_A44F340F	Retail Field-Driven State
+STU_A486D403	Retail Field-Driven State
+STU_A4F3808F	Runtime Plain State
+STU_A5A26BA2	Retail Field-Driven State
+STU_A66E6E4B	Logical Button Hold
+STU_A6F5A33A	Entity Status (mode 0)
+STU_A77E454E	Retail Field-Driven Action
+STU_A807207A	Blink Action
+STU_A875CA49	Animation Blend Tree State
+STU_A8E9D4FC	Retail Field-Driven State
+STU_A90C5991	Frame Capture Forward Action
+STU_A97E6999	Priority Stack
+STU_A980BFA0	Retail Field-Driven State
+STU_A9C4FF83	Constant Acceleration
+STU_AA6ADB38	Modifier Control
+STU_AB09B113	Sync Variables
+STU_AB9B30EF	AI Tactic
+STU_ABA73F86	AI Tactic
+STU_ABC7061E	Retail Field-Driven State
+STU_ABEDF4B8	Client Resource Request State
+STU_AC29FFB9	Retail Field-Driven State
+STU_ACCDE2DA	Retail Field-Driven State
+STU_AD4F324E	Retail Field-Driven State
+STU_ADE0C4CA	Modifier Control
+STU_AEBCA9BA	Spatial Query
+STU_AF1A4047	Encounter Base State
+STU_AF6080EA	Retail Field-Driven State
+STU_AFBB59E9	Impulse Action
+STU_AFF661B4	Retail Field-Driven Action
+STU_B075CE83	Retail Field-Driven State
+STU_B0B07014	Retail Field-Driven State
+STU_B17E88C9	Encounter Base State
+STU_B1E625C8	Retail Field-Driven State
+STU_B1FA9C2A	Presentation Base State
+STU_B2B24227	Retail Field-Driven State
+STU_B3D53E80	UX Presenter
+STU_B43F4F6C	Retail Field-Driven State
+STU_B443D58B	Retail Field-Driven State
+STU_B49F8723	Retail Field-Driven Action
+STU_B4CD94F4	Presentation Base State
+STU_B591EBFE	Delayed Boolean Switch
+STU_B5A0CAF0	Owner Reference
+STU_B5C87F3D	Spatial Query
+STU_B61E6681	AI Behavior
+STU_B63ECEB8	Entity Status (mode 2)
+STU_B6CA503C	Retail Field-Driven State
+STU_B6E3C77D	Create Entity Action
+STU_B7D2C9C0	Display Name
+STU_B8BE7F37	Retail Field-Driven State
+STU_B9898052	Client Pulse
+STU_BA2FCDEB	Spawn Search
+STU_BA4C2296	Outline Context State
+STU_BA73F3E2	Runtime Plain State
+STU_BB44B56E	Retail Field-Driven Action
+STU_BB4AC733	PlayScript Start Entry
+STU_BB4E4EC1	Retail Field-Driven State
+STU_BBC763F9	Retail Field-Driven State
+STU_BC5E4622	Cycle Index
+STU_BC84D288	Retail Field-Driven Action
+STU_BD02E168	Client Subgraph Controller
+STU_BD55DBE1	Retail Field-Driven State
+STU_BD7E14CE	Retail Field-Driven State
+STU_BE519AD9	Retail Field-Driven State
+STU_BE90513A	Entity Command Action
+STU_BEAB146F	Modifier Control
+STU_BF916E6E	Sync Variables
+STU_C1561031	Entity Command Action
+STU_C168636D	Kinematics Control (mode 5)
+STU_C18969E1	Hit Tracker
+STU_C1BA7545	Kinematics Control (mode 1)
+STU_C3704D59	Retail Field-Driven State
+STU_C3CA88AA	Placement Cast
+STU_C43F9944	Post-Match / Forward Message
+STU_C4C4708C	UX Presenter
+STU_C4FD6C9D	AI Tactic
+STU_C537444C	Ball Roll
+STU_C5AE3090	Retail Field-Driven State
+STU_C5D842D8	Entity Status (mode 1)
+STU_C72FF969	Sync Variables
+STU_C7CA6ECD	Retail Field-Driven State
+STU_C806144D	UX Presenter
+STU_C817414F	Retail Field-Driven Action
+STU_C9458758	Retail Field-Driven Action
+STU_CA6C9BEB	Retail Field-Driven State
+STU_CA861E44	Entity Status (mode 0)
+STU_CAA96334	Retail Field-Driven State
+STU_CAD56283	Retail Field-Driven State
+STU_CAE23847	Block Action
+STU_CB4905E9	Target SubScript
+STU_CB6C0ED7	UX Presenter
+STU_CB8D36F7	Retail Field-Driven State
+STU_CBE8BDAA	Array Insert (Unique)
+STU_CC5AF32A	Retail Field-Driven State
+STU_CD46AF93	ForCode Synced State
+STU_CD9F4EA5	Retail Field-Driven State
+STU_CE7CF545	Retail Field-Driven State
+STU_CEBDAF17	Player Stat Action
+STU_CF6A8191	Runtime Plain State
+STU_CF8C7CC5	AI Control Override
+STU_CF950CB5	Recall History
+STU_CF9B25C2	Retail Field-Driven State
+STU_CFA338CB	AI Behavior
+STU_CFCE55DC	Teleport Action
+STU_D040C3EF	Self Spatial Binding State
+STU_D06FC89B	Retail Field-Driven State
+STU_D07EBF01	Entity Attach
+STU_D0806FE4	Retail Field-Driven State
+STU_D087B558	Self-Target Action
+STU_D09BD154	Base State
+STU_D137ECA0	Conditional Set Variable
+STU_D1BF5FA6	Modifier Control
+STU_D1D0DED6	Entity Status (mode 0)
+STU_D1F74E0E	Retail Field-Driven State
+STU_D2E53215	Retail Field-Driven State
+STU_D30D15AC	Retail Field-Driven State
+STU_D38D0035	Forward Action (No-op)
+STU_D3CDCF04	Encounter Base State
+STU_D3DD98CA	Retail Field-Driven State
+STU_D3F71FCF	Retail Field-Driven State
+STU_D40B4D13	Retail Field-Driven State
+STU_D4282F72	Retail Field-Driven State
+STU_D49BBD03	Retail Field-Driven Action
+STU_D52B9026	Encounter Base State
+STU_D64C5581	Retail Field-Driven State
+STU_D65A9824	Retail Field-Driven State
+STU_D6A91ABA	Retail Field-Driven State
+STU_D6EB7F8D	Frame Capture Forward Action
+STU_D6EE5240	Retail Field-Driven Action
+STU_D70C08E1	AI Tactic
+STU_D74BF5C8	Spatial Query
+STU_D74D4F47	Frame Wait
+STU_D75CDECC	Entity Status (mode 0)
+STU_D7F9E1C3	Runtime Plain State
+STU_D9498E7C	Retail Field-Driven State
+STU_D9843704	Zero-Value State
+STU_D98C2699	AI Tactic
+STU_DA41541E	AI Tactic
+STU_DA54F8F7	Array Remove
+STU_DB7F4E37	Retail Field-Driven State
+STU_DC33334B	Frame Capture Forward Action
+STU_DC644C8B	Retail Field-Driven Action
+STU_DC80F7E6	Outline State
+STU_DE66D3F5	Retail Field-Driven Action
+STU_DEBD057B	Switch
+STU_E0079489	Retail Field-Driven State
+STU_E0687628	Contact Effect Trigger
+STU_E0D2F3AA	Encounter Base State
+STU_E13B30A8	Presentation Base State
+STU_E14079AA	Retail Field-Driven State
+STU_E160831C	Retail Field-Driven Action
+STU_E178B0DC	Retail Field-Driven State
+STU_E1EB5746	Retail Field-Driven State
+STU_E20E50B3	Retail Field-Driven State
+STU_E3C424E1	Modifier Control
+STU_E3CEF6B9	Frame Wait
+STU_E3E443AD	Runtime Plain State
+STU_E4A30BCF	Button Lock
+STU_E4ACD88D	Entity Command Action
+STU_E526E527	UX Presenter
+STU_E56BA8D8	Target Tag
+STU_E5ACB014	Retail Field-Driven State
+STU_E5DD45F9	Retail Field-Driven State
+STU_E71BCE43	Retail Field-Driven State
+STU_E820EDF7	Runtime Plain State
+STU_E834E718	Encounter Base State
+STU_E88BA88B	AI Behavior Selection State
+STU_E8D976BE	Spatial Binding State
+STU_E9485CAF	Inherited Base State
+STU_E9694EFD	Empty Header Action
+STU_E9B7223A	Retail Field-Driven State
+STU_EA704D7E	Retail Field-Driven Action
+STU_EAA31A76	Retail Field-Driven State
+STU_EACF8DFB	Retail Field-Driven Action
+STU_EB378C3B	Runtime Plain State
+STU_EB41F27F	Runtime Plain State
+STU_EC4841E7	Velocity Scale Speed Row
+STU_ECAEE401	Navigation Group State
+STU_ED09C88C	Retail Field-Driven State
+STU_ED306913	Retail Field-Driven State
+STU_ED66C5C8	Retail Field-Driven State
+STU_EDA8D10B	Spatial Query
+STU_EE4839A5	Retail Field-Driven State
+STU_EF47A28F	Retail Field-Driven State
+STU_EF4C12FB	Kinematics Control (mode 7)
+STU_F08E1453	Inherited Base State
+STU_F1635DF7	AI Tactic
+STU_F2272BE9	Retail Field-Driven Action
+STU_F2A52D8C	Retail Field-Driven Action
+STU_F2C55363	Retail Field-Driven State
+STU_F3104738	Retail Field-Driven State
+STU_F43F04CA	Modifier Control
+STU_F4876F8D	Base State
+STU_F4BBA185	Encounter Base State
+STU_F5917199	Retail Field-Driven State
+STU_F5A99B2A	Tips State
+STU_F5C4CFAA	Retail Field-Driven State
+STU_F60310C1	AI Tactic
+STU_F66CEBE4	Retail Field-Driven State
+STU_F71A43A7	Retail Field-Driven State
+STU_F7216D4F	Retail Field-Driven State
+STU_F867AC71	Retail Field-Driven State
+STU_F89A564A	Retail Field-Driven State
+STU_F9F42280	Retail Field-Driven Action
+STU_FA98335E	Entity Status (mode 0)
+STU_FAC489FF	Proximity Trigger
+STU_FBFF5DE7	Kinematics Control (mode 3)
+STU_FC044112	Retail Field-Driven Action
+STU_FC16FF45	AI Facing
+STU_FC3921B1	Entity Command Action
+STU_FC802009	Retail Field-Driven State
+STU_FE50BBFC	Retail Field-Driven State
+STU_FEF82E37	Runtime Plain State
+STU_FF3471E9	Velocity Operation Action
+STU_FFBD7225	AI Tactic
