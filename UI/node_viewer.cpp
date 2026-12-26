@@ -1,11 +1,21 @@
 #include "UI/node_viewer.hpp"
 #include "UI/graph_view_model.hpp"
 #include "UI/statescript_layout.hpp"
+#include "injector/ini_file.h"
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 
 #include <imgui_internal.h>
 
 #include <algorithm>
 #include <cstdlib>
+#include <filesystem>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -31,15 +41,83 @@ const char *GetNodeTypeName(NodeType type)
   return type == NodeType::Comment ? "Comment" : "Statescript";
 }
 
-constexpr const char *kDefaultStatescriptGraphPath =
-    "D:/Games/Overwatch.MULTi.1.74.0.0.104319-DevHackers/ORPHEUS/runtime-data/data/"
-    "game_graphs_174.json.gz";
+std::filesystem::path ModuleDirectory()
+{
+  HMODULE module = nullptr;
+  if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                         reinterpret_cast<LPCWSTR>(&ModuleDirectory), &module))
+    return {};
+  std::wstring buffer(MAX_PATH, L'\0');
+  for(;;)
+  {
+    const DWORD length = GetModuleFileNameW(module, buffer.data(),
+                                            static_cast<DWORD>(buffer.size()));
+    if(length == 0)
+      return {};
+    if(length < buffer.size())
+    {
+      buffer.resize(length);
+      break;
+    }
+    buffer.resize(buffer.size() * 2);
+  }
+  return std::filesystem::path(buffer).parent_path();
+}
+
+std::string EnvironmentGraphPath()
+{
+  const DWORD needed = GetEnvironmentVariableW(L"OV_GAME_GRAPHS", nullptr, 0);
+  if(needed == 0)
+    return {};
+  std::wstring value(needed, L'\0');
+  const DWORD got = GetEnvironmentVariableW(L"OV_GAME_GRAPHS", value.data(), needed);
+  if(got == 0 || got >= needed)
+    return {};
+  value.resize(got);
+  return std::filesystem::path(value).string();
+}
+
+std::string ReadGraphPathFromIni(const std::filesystem::path &iniPath)
+{
+  std::error_code ec;
+  if(!std::filesystem::is_regular_file(iniPath, ec))
+    return {};
+  try
+  {
+    const std::vector<ini_file::Entry> entries = ini_file::Load(iniPath);
+    const auto value = ini_file::FindValue(entries, "viewer", "graph_path");
+    if(!value || value->empty())
+      return {};
+    std::filesystem::path graphPath(*value);
+    if(graphPath.is_relative())
+      graphPath = iniPath.parent_path() / graphPath;
+    return graphPath.lexically_normal().string();
+  }
+  catch(const std::exception &)
+  {
+    return {};
+  }
+}
 
 std::string DefaultStatescriptGraphPath()
 {
-  if(const char *overridePath = std::getenv("OV_GAME_GRAPHS"); overridePath && *overridePath)
-    return overridePath;
-  return kDefaultStatescriptGraphPath;
+  if(std::string envPath = EnvironmentGraphPath(); !envPath.empty())
+    return envPath;
+
+  std::vector<std::filesystem::path> candidates;
+  if(const std::filesystem::path moduleDir = ModuleDirectory(); !moduleDir.empty())
+    candidates.push_back(moduleDir / L"injector.ini");
+  std::error_code ec;
+  if(const std::filesystem::path cwd = std::filesystem::current_path(ec); !ec)
+    candidates.push_back(cwd / L"injector.ini");
+
+  for(const std::filesystem::path &candidate : candidates)
+  {
+    if(std::string path = ReadGraphPathFromIni(candidate); !path.empty())
+      return path;
+  }
+  return {};
 }
 
 bool MatchGraphFilter(const statescript::Graph &graph, int arrayIndex, const std::string &needle)

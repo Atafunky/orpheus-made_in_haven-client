@@ -22,6 +22,10 @@ struct Config {
     DWORD timeoutMs = 10000;
     DWORD pollMs = 50;
     bool waitForExit = true;
+
+    // Optional [viewer] graph_path passed to the injected viewer via
+    // OV_GAME_GRAPHS when launching a new process.
+    std::filesystem::path graphPath;
 };
 
 // Returns <directory containing the injector executable>/injector.ini.
