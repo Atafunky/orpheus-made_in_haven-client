@@ -30,6 +30,15 @@ bool GraphViewModel::Reload()
   return Load(database_.path);
 }
 
+void GraphViewModel::SetDatabase(Database database)
+{
+  database_ = std::move(database);
+  selectedArrayIndex_ = -1;
+  selectedGraphId_ = -1;
+  if(!database_.graphs.empty())
+    SelectArrayIndex(0);
+}
+
 bool GraphViewModel::SelectArrayIndex(int arrayIndex)
 {
   if(arrayIndex < 0 || arrayIndex >= static_cast<int>(database_.graphs.size()))

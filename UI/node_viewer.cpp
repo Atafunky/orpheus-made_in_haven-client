@@ -1,4 +1,4 @@
-﻿// node_viewer.cpp - blueprint-style node editor demo.
+// node_viewer.cpp - blueprint-style node editor demo.
 //
 // Ported from imgui-node-editor's examples/blueprints-example so the overlay
 // can show the same node widgets (UI/utilities/builders.*, drawing.*,
@@ -72,17 +72,7 @@ enum class PinKind
 
 enum class NodeType
 {
-  Blueprint,
-  Simple,
-  Tree,
   Comment,
-  Houdini,
-  Statescript
-};
-
-enum class GraphMode
-{
-  BlueprintDemo,
   Statescript
 };
 
@@ -118,7 +108,7 @@ struct Node
   std::vector<Pin> Inputs;
   std::vector<Pin> Outputs;
   ImColor Color;
-  NodeType Type = NodeType::Blueprint;
+  NodeType Type = NodeType::Statescript;
   ImVec2 Size;
 
   // Statescript metadata, filled for NodeType::Statescript only.
@@ -171,10 +161,8 @@ struct DemoState
   // Graph selection. The whole game_graphs database is loaded from disk at
   // startup; if it cannot be loaded, the original blueprint demo remains
   // available.
-  GraphMode graphMode = GraphMode::BlueprintDemo;
   statescript::GraphViewModel graphModel;
   statescript::DebugSession debugSession;
-  int statescriptGraphIndex = 11;    // compatibility mirror for the view
   bool statescriptLayoutPending = false;
   std::vector<ed::NodeId> statescriptNodeIds;    // same order as Graph::nodes
   std::vector<StatescriptGroup> statescriptGroups;
@@ -213,16 +201,7 @@ statescript::Graph *CurrentStatescriptGraph()
 
 const char *GetNodeTypeName(NodeType type)
 {
-  switch(type)
-  {
-    case NodeType::Blueprint: return "Blueprint";
-    case NodeType::Simple: return "Simple";
-    case NodeType::Tree: return "Tree";
-    case NodeType::Comment: return "Comment";
-    case NodeType::Houdini: return "Houdini";
-    case NodeType::Statescript: return "Statescript";
-  }
-  return "Unknown";
+  return type == NodeType::Comment ? "Comment" : "Statescript";
 }
 
 ImRect ImGui_GetItemRect()
@@ -326,7 +305,7 @@ void BuildNodes()
 // =============================================================================
 
 Node *AddNode(const char *name, ImColor color = ImColor(255, 255, 255),
-              NodeType type = NodeType::Blueprint)
+              NodeType type = NodeType::Statescript)
 {
   g_nv.nodes.emplace_back(GetNextId(), name, color);
   Node *node = &g_nv.nodes.back();
@@ -346,224 +325,26 @@ Pin *AddOutput(Node *node, const char *name, PinType type)
   return &node->Outputs.back();
 }
 
-Node *SpawnInputActionNode()
-{
-  Node *node = AddNode("InputAction Fire", ImColor(255, 128, 128));
-  AddOutput(node, "", PinType::Delegate);
-  AddOutput(node, "Pressed", PinType::Flow);
-  AddOutput(node, "Released", PinType::Flow);
-  BuildNode(node);
-  return node;
-}
 
-Node *SpawnBranchNode()
-{
-  Node *node = AddNode("Branch");
-  AddInput(node, "", PinType::Flow);
-  AddInput(node, "Condition", PinType::Bool);
-  AddOutput(node, "True", PinType::Flow);
-  AddOutput(node, "False", PinType::Flow);
-  BuildNode(node);
-  return node;
-}
 
-Node *SpawnDoNNode()
-{
-  Node *node = AddNode("Do N");
-  AddInput(node, "Enter", PinType::Flow);
-  AddInput(node, "N", PinType::Int);
-  AddInput(node, "Reset", PinType::Flow);
-  AddOutput(node, "Exit", PinType::Flow);
-  AddOutput(node, "Counter", PinType::Int);
-  BuildNode(node);
-  return node;
-}
 
-Node *SpawnOutputActionNode()
-{
-  Node *node = AddNode("OutputAction");
-  AddInput(node, "Sample", PinType::Float);
-  AddOutput(node, "Condition", PinType::Bool);
-  AddInput(node, "Event", PinType::Delegate);
-  BuildNode(node);
-  return node;
-}
 
-Node *SpawnPrintStringNode()
-{
-  Node *node = AddNode("Print String");
-  AddInput(node, "", PinType::Flow);
-  AddInput(node, "In String", PinType::String);
-  AddOutput(node, "", PinType::Flow);
-  BuildNode(node);
-  return node;
-}
 
-Node *SpawnMessageNode()
-{
-  Node *node = AddNode("", ImColor(128, 195, 248), NodeType::Simple);
-  AddOutput(node, "Message", PinType::String);
-  BuildNode(node);
-  return node;
-}
 
-Node *SpawnSetTimerNode()
-{
-  Node *node = AddNode("Set Timer", ImColor(128, 195, 248));
-  AddInput(node, "", PinType::Flow);
-  AddInput(node, "Object", PinType::Object);
-  AddInput(node, "Function Name", PinType::Function);
-  AddInput(node, "Time", PinType::Float);
-  AddInput(node, "Looping", PinType::Bool);
-  AddOutput(node, "", PinType::Flow);
-  BuildNode(node);
-  return node;
-}
 
-Node *SpawnLessNode()
-{
-  Node *node = AddNode("<", ImColor(128, 195, 248), NodeType::Simple);
-  AddInput(node, "", PinType::Float);
-  AddInput(node, "", PinType::Float);
-  AddOutput(node, "", PinType::Float);
-  BuildNode(node);
-  return node;
-}
 
-Node *SpawnWeirdNode()
-{
-  Node *node = AddNode("o.O", ImColor(128, 195, 248), NodeType::Simple);
-  AddInput(node, "", PinType::Float);
-  AddOutput(node, "", PinType::Float);
-  AddOutput(node, "", PinType::Float);
-  BuildNode(node);
-  return node;
-}
 
-Node *SpawnTraceByChannelNode()
-{
-  Node *node = AddNode("Single Line Trace by Channel", ImColor(255, 128, 64));
-  AddInput(node, "", PinType::Flow);
-  AddInput(node, "Start", PinType::Flow);
-  AddInput(node, "End", PinType::Int);
-  AddInput(node, "Trace Channel", PinType::Float);
-  AddInput(node, "Trace Complex", PinType::Bool);
-  AddInput(node, "Actors to Ignore", PinType::Int);
-  AddInput(node, "Draw Debug Type", PinType::Bool);
-  AddInput(node, "Ignore Self", PinType::Bool);
-  AddOutput(node, "", PinType::Flow);
-  AddOutput(node, "Out Hit", PinType::Float);
-  AddOutput(node, "Return Value", PinType::Bool);
-  BuildNode(node);
-  return node;
-}
 
-Node *SpawnTreeSequenceNode()
-{
-  Node *node = AddNode("Sequence", ImColor(255, 255, 255), NodeType::Tree);
-  AddInput(node, "", PinType::Flow);
-  AddOutput(node, "", PinType::Flow);
-  BuildNode(node);
-  return node;
-}
 
-Node *SpawnTreeTaskNode()
-{
-  Node *node = AddNode("Move To", ImColor(255, 255, 255), NodeType::Tree);
-  AddInput(node, "", PinType::Flow);
-  BuildNode(node);
-  return node;
-}
 
-Node *SpawnTreeTask2Node()
-{
-  Node *node = AddNode("Random Wait", ImColor(255, 255, 255), NodeType::Tree);
-  AddInput(node, "", PinType::Flow);
-  BuildNode(node);
-  return node;
-}
 
-Node *SpawnComment()
-{
-  Node *node = AddNode("Test Comment", ImColor(255, 255, 255), NodeType::Comment);
-  node->Size = ImVec2(300, 200);
-  BuildNode(node);
-  return node;
-}
 
-Node *SpawnHoudiniTransformNode()
-{
-  Node *node = AddNode("Transform", ImColor(255, 255, 255), NodeType::Houdini);
-  AddInput(node, "", PinType::Flow);
-  AddOutput(node, "", PinType::Flow);
-  BuildNode(node);
-  return node;
-}
 
-Node *SpawnHoudiniGroupNode()
-{
-  Node *node = AddNode("Group", ImColor(255, 255, 255), NodeType::Houdini);
-  AddInput(node, "", PinType::Flow);
-  AddInput(node, "", PinType::Flow);
-  AddOutput(node, "", PinType::Flow);
-  BuildNode(node);
-  return node;
-}
 
 // =============================================================================
 // Default graph (same nodes, positions and links as the example)
 // =============================================================================
 
-void SpawnInitialGraph()
-{
-  Node *node = nullptr;
-  ed::NodeId sequenceId = 0, taskId = 0, task2Id = 0;
-  ed::NodeId transformId = 0, groupId = 0;
-
-  node = SpawnInputActionNode();      ed::SetNodePosition(node->ID, ImVec2(-252, 220));
-  node = SpawnBranchNode();           ed::SetNodePosition(node->ID, ImVec2(-300, 351));
-  node = SpawnDoNNode();              ed::SetNodePosition(node->ID, ImVec2(-238, 504));
-  node = SpawnOutputActionNode();     ed::SetNodePosition(node->ID, ImVec2(71, 80));
-  node = SpawnSetTimerNode();         ed::SetNodePosition(node->ID, ImVec2(168, 316));
-
-  node = SpawnTreeSequenceNode();     ed::SetNodePosition(node->ID, ImVec2(1028, 329));
-  sequenceId = node->ID;
-  node = SpawnTreeTaskNode();         ed::SetNodePosition(node->ID, ImVec2(1204, 458));
-  taskId = node->ID;
-  node = SpawnTreeTask2Node();        ed::SetNodePosition(node->ID, ImVec2(868, 538));
-  task2Id = node->ID;
-
-  node = SpawnComment();              ed::SetNodePosition(node->ID, ImVec2(112, 576));
-  ed::SetGroupSize(node->ID, ImVec2(384, 154));
-  node = SpawnComment();              ed::SetNodePosition(node->ID, ImVec2(800, 224));
-  ed::SetGroupSize(node->ID, ImVec2(640, 400));
-
-  node = SpawnLessNode();             ed::SetNodePosition(node->ID, ImVec2(366, 652));
-  node = SpawnWeirdNode();            ed::SetNodePosition(node->ID, ImVec2(144, 652));
-  node = SpawnMessageNode();          ed::SetNodePosition(node->ID, ImVec2(-348, 698));
-  node = SpawnPrintStringNode();      ed::SetNodePosition(node->ID, ImVec2(-69, 652));
-
-  node = SpawnHoudiniTransformNode(); ed::SetNodePosition(node->ID, ImVec2(500, -70));
-  transformId = node->ID;
-  node = SpawnHoudiniGroupNode();     ed::SetNodePosition(node->ID, ImVec2(500, 42));
-  groupId = node->ID;
-
-  BuildNodes();
-
-  if(Node *sequence = FindNode(sequenceId))
-  {
-    if(Node *task = FindNode(taskId))
-      g_nv.links.emplace_back(Link(GetNextId(), sequence->Outputs[0].ID, task->Inputs[0].ID));
-    if(Node *task2 = FindNode(task2Id))
-      g_nv.links.emplace_back(Link(GetNextId(), sequence->Outputs[0].ID, task2->Inputs[0].ID));
-  }
-
-  if(Node *transform = FindNode(transformId))
-  {
-    if(Node *group = FindNode(groupId))
-      g_nv.links.emplace_back(Link(GetNextId(), transform->Outputs[0].ID, group->Inputs[0].ID));
-  }
-}
 
 // =============================================================================
 // Statescript graphs (game_graphs_*.json.gz)
@@ -712,7 +493,7 @@ void BuildStatescriptGraph()
 
 void BuildCurrentGraph()
 {
-  if(g_nv.graphMode == GraphMode::Statescript && CurrentStatescriptGraph())
+  if(CurrentStatescriptGraph())
     BuildStatescriptGraph();
   // The original blueprint demo graph is kept in this file for reference but
   // intentionally no longer shown from the GUI.
@@ -1311,7 +1092,7 @@ void CreateEditor()
   // Fit the view once the first frame has measured every node. The
   // statescript layout also creates comment groups, whose final size is only
   // known one frame after the node positions were computed.
-  g_nv.framesUntilFit = g_nv.graphMode == GraphMode::Statescript ? 3 : 2;
+  g_nv.framesUntilFit = 3;
 }
 
 // =============================================================================
@@ -1443,7 +1224,7 @@ void DrawGraphSelector()
     return;
 
   const int graphCount = static_cast<int>(database.graphs.size());
-  const int current = std::clamp(g_nv.statescriptGraphIndex, 0, graphCount - 1);
+  const int current = std::clamp(g_nv.graphModel.selected_array_index(), 0, graphCount - 1);
   const statescript::Graph &currentGraph = database.graphs[static_cast<size_t>(current)];
 
   std::string display = "Graph [" + std::to_string(current) + "] id " +
@@ -1481,8 +1262,7 @@ void DrawGraphSelector()
 
       if(ImGui::Selectable(entry.c_str(), i == current))
       {
-        g_nv.statescriptGraphIndex = i;
-        g_nv.graphMode = GraphMode::Statescript;
+        g_nv.graphModel.SelectArrayIndex(i);
         g_nv.resetRequested = true;
         ImGui::CloseCurrentPopup();
       }
@@ -1547,42 +1327,9 @@ void DrawToolbar()
   ImGui::SameLine();
   if(ImGui::Button("Reload data"))
   {
-    const int previousArray = g_nv.statescriptGraphIndex;
-    int previousIndex = -1;
-    const statescript::Database &oldDatabase = g_nv.graphModel.database();
-    if(oldDatabase.loaded && previousArray >= 0 &&
-       previousArray < static_cast<int>(oldDatabase.graphs.size()))
-      previousIndex = oldDatabase.graphs[static_cast<size_t>(previousArray)].index;
-
-    statescript::Database database;
-    if(LoadStatescriptDatabase(g_nv.graphModel.database().path, database))
-    {
-      g_nv.graphModel.database() = std::move(database);
-
-      int next = previousArray;
-      if(previousIndex >= 0)
-      {
-        for(int i = 0; i < static_cast<int>(g_nv.graphModel.database().graphs.size()); ++i)
-        {
-          if(g_nv.graphModel.database().graphs[static_cast<size_t>(i)].index == previousIndex)
-          {
-            next = i;
-            break;
-          }
-        }
-      }
-      if(next < 0 || next >= static_cast<int>(g_nv.graphModel.database().graphs.size()))
-        next = 0;
-
-      g_nv.statescriptGraphIndex = next;
-      g_nv.graphMode = GraphMode::Statescript;
-      g_nv.statescriptHighlightNode = 0;
-      g_nv.resetRequested = true;
-    }
-    else
-    {
-      g_nv.graphModel.database().error = database.error;
-    }
+    g_nv.graphModel.Reload();
+    g_nv.statescriptHighlightNode = 0;
+    g_nv.resetRequested = true;
   }
 
   // Jump to / highlight a node by Item (pos), UID or RID.
@@ -1622,7 +1369,7 @@ void DrawToolbar()
                       static_cast<int>(g_nv.nodes.size()),
                       static_cast<int>(g_nv.links.size()), ImGui::GetIO().Framerate);
 
-  if(g_nv.graphMode == GraphMode::Statescript && CurrentStatescriptGraph())
+  if(CurrentStatescriptGraph())
   {
     const statescript::Graph &graph = *CurrentStatescriptGraph();
     ImGui::TextDisabled(
@@ -1661,400 +1408,8 @@ Pin *ResolveDraggedPin()
 // Houdini nodes and comment groups. Layout code follows the example.
 // =============================================================================
 
-void DrawBlueprintAndSimpleNodes(Pin *newLinkPin, util::BlueprintNodeBuilder &builder)
-{
-  for(Node &node : g_nv.nodes)
-  {
-    if(node.Type != NodeType::Blueprint && node.Type != NodeType::Simple)
-      continue;
 
-    const bool isSimple = node.Type == NodeType::Simple;
 
-    bool hasOutputDelegates = false;
-    for(Pin &output : node.Outputs)
-      if(output.Type == PinType::Delegate)
-        hasOutputDelegates = true;
-
-    builder.Begin(node.ID);
-    if(!isSimple)
-    {
-      builder.Header(node.Color);
-      ImGui::Spring(0);
-      ImGui::TextUnformatted(node.Name.c_str());
-      ImGui::Spring(1);
-      ImGui::Dummy(ImVec2(0, 28));
-      if(hasOutputDelegates)
-      {
-        ImGui::BeginVertical("delegates", ImVec2(0, 28));
-        ImGui::Spring(1, 0);
-        for(Pin &output : node.Outputs)
-        {
-          if(output.Type != PinType::Delegate)
-            continue;
-
-          float alpha = ImGui::GetStyle().Alpha;
-          if(newLinkPin && !CanCreateLink(newLinkPin, &output) && &output != newLinkPin)
-            alpha = alpha * (48.0f / 255.0f);
-
-          ed::BeginPin(output.ID, ed::PinKind::Output);
-          ed::PinPivotAlignment(ImVec2(1.0f, 0.5f));
-          ed::PinPivotSize(ImVec2(0, 0));
-          ImGui::BeginHorizontal(output.ID.AsPointer());
-          ImGui::PushStyleVar(ImGuiStyleVar_Alpha, alpha);
-          if(!output.Name.empty())
-          {
-            ImGui::TextUnformatted(output.Name.c_str());
-            ImGui::Spring(0);
-          }
-          DrawPinIcon(output, g_nv.linkedPins.find(output.ID.AsPointer()) != g_nv.linkedPins.end(),
-                  static_cast<int>(alpha * 255));
-          ImGui::Spring(0, ImGui::GetStyle().ItemSpacing.x / 2);
-          ImGui::EndHorizontal();
-          ImGui::PopStyleVar();
-          ed::EndPin();
-        }
-        ImGui::Spring(1, 0);
-        ImGui::EndVertical();
-        ImGui::Spring(0, ImGui::GetStyle().ItemSpacing.x / 2);
-      }
-      else
-        ImGui::Spring(0);
-      builder.EndHeader();
-    }
-
-    for(Pin &input : node.Inputs)
-    {
-      float alpha = ImGui::GetStyle().Alpha;
-      if(newLinkPin && !CanCreateLink(newLinkPin, &input) && &input != newLinkPin)
-        alpha = alpha * (48.0f / 255.0f);
-
-      builder.Input(input.ID);
-      ImGui::PushStyleVar(ImGuiStyleVar_Alpha, alpha);
-      DrawPinIcon(input, g_nv.linkedPins.find(input.ID.AsPointer()) != g_nv.linkedPins.end(),
-                  static_cast<int>(alpha * 255));
-      ImGui::Spring(0);
-      if(!input.Name.empty())
-      {
-        ImGui::TextUnformatted(input.Name.c_str());
-        ImGui::Spring(0);
-      }
-      if(input.Type == PinType::Bool)
-      {
-        ImGui::Button("Hello");
-        ImGui::Spring(0);
-      }
-      ImGui::PopStyleVar();
-      builder.EndInput();
-    }
-
-    if(isSimple)
-    {
-      builder.Middle();
-
-      ImGui::Spring(1, 0);
-      ImGui::TextUnformatted(node.Name.c_str());
-      ImGui::Spring(1, 0);
-    }
-
-    for(Pin &output : node.Outputs)
-    {
-      if(!isSimple && output.Type == PinType::Delegate)
-        continue;
-
-      float alpha = ImGui::GetStyle().Alpha;
-      if(newLinkPin && !CanCreateLink(newLinkPin, &output) && &output != newLinkPin)
-        alpha = alpha * (48.0f / 255.0f);
-
-      ImGui::PushStyleVar(ImGuiStyleVar_Alpha, alpha);
-      builder.Output(output.ID);
-      if(output.Type == PinType::String)
-      {
-        ImGui::PushItemWidth(100.0f);
-        ImGui::InputText("##edit", output.Text, IM_ARRAYSIZE(output.Text));
-        ImGui::PopItemWidth();
-        ImGui::Spring(0);
-      }
-      if(!output.Name.empty())
-      {
-        ImGui::Spring(0);
-        ImGui::TextUnformatted(output.Name.c_str());
-      }
-      ImGui::Spring(0);
-      DrawPinIcon(output, g_nv.linkedPins.find(output.ID.AsPointer()) != g_nv.linkedPins.end(),
-                  static_cast<int>(alpha * 255));
-      ImGui::PopStyleVar();
-      builder.EndOutput();
-    }
-
-    builder.End();
-  }
-}
-
-void DrawTreeNodes(Pin *newLinkPin)
-{
-  for(Node &node : g_nv.nodes)
-  {
-    if(node.Type != NodeType::Tree)
-      continue;
-
-    const float rounding = 5.0f;
-    const float padding = 12.0f;
-
-    const ImVec4 pinBackground = ed::GetStyle().Colors[ed::StyleColor_NodeBg];
-
-    ed::PushStyleColor(ed::StyleColor_NodeBg, ImColor(128, 128, 128, 200));
-    ed::PushStyleColor(ed::StyleColor_NodeBorder, ImColor(32, 32, 32, 200));
-    ed::PushStyleColor(ed::StyleColor_PinRect, ImColor(60, 180, 255, 150));
-    ed::PushStyleColor(ed::StyleColor_PinRectBorder, ImColor(60, 180, 255, 150));
-
-    ed::PushStyleVar(ed::StyleVar_NodePadding, ImVec4(0, 0, 0, 0));
-    ed::PushStyleVar(ed::StyleVar_NodeRounding, rounding);
-    ed::PushStyleVar(ed::StyleVar_SourceDirection, ImVec2(0.0f, 1.0f));
-    ed::PushStyleVar(ed::StyleVar_TargetDirection, ImVec2(0.0f, -1.0f));
-    ed::PushStyleVar(ed::StyleVar_LinkStrength, 0.0f);
-    ed::PushStyleVar(ed::StyleVar_PinBorderWidth, 1.0f);
-    ed::PushStyleVar(ed::StyleVar_PinRadius, 5.0f);
-    ed::BeginNode(node.ID);
-
-    ImGui::BeginVertical(node.ID.AsPointer());
-    ImGui::BeginHorizontal("inputs");
-    ImGui::Spring(0, padding * 2);
-
-    ImRect inputsRect;
-    int inputAlpha = 200;
-    if(!node.Inputs.empty())
-    {
-      Pin &pin = node.Inputs[0];
-      ImGui::Dummy(ImVec2(0, padding));
-      ImGui::Spring(1, 0);
-      inputsRect = ImGui_GetItemRect();
-
-      ed::PushStyleVar(ed::StyleVar_PinArrowSize, 10.0f);
-      ed::PushStyleVar(ed::StyleVar_PinArrowWidth, 10.0f);
-      ed::PushStyleVar(ed::StyleVar_PinCorners, ImDrawFlags_RoundBottom);
-      ed::BeginPin(pin.ID, ed::PinKind::Input);
-      ed::PinPivotRect(inputsRect.GetTL(), inputsRect.GetBR());
-      ed::PinRect(inputsRect.GetTL(), inputsRect.GetBR());
-      ed::EndPin();
-      ed::PopStyleVar(3);
-
-      if(newLinkPin && !CanCreateLink(newLinkPin, &pin) && &pin != newLinkPin)
-        inputAlpha = static_cast<int>(255 * ImGui::GetStyle().Alpha * (48.0f / 255.0f));
-    }
-    else
-      ImGui::Dummy(ImVec2(0, padding));
-
-    ImGui::Spring(0, padding * 2);
-    ImGui::EndHorizontal();
-
-    ImGui::BeginHorizontal("content_frame");
-    ImGui::Spring(1, padding);
-
-    ImGui::BeginVertical("content", ImVec2(0.0f, 0.0f));
-    ImGui::Dummy(ImVec2(160, 0));
-    ImGui::Spring(1);
-    ImGui::TextUnformatted(node.Name.c_str());
-    ImGui::Spring(1);
-    ImGui::EndVertical();
-    ImRect contentRect = ImGui_GetItemRect();
-
-    ImGui::Spring(1, padding);
-    ImGui::EndHorizontal();
-
-    ImGui::BeginHorizontal("outputs");
-    ImGui::Spring(0, padding * 2);
-
-    ImRect outputsRect;
-    int outputAlpha = 200;
-    if(!node.Outputs.empty())
-    {
-      Pin &pin = node.Outputs[0];
-      ImGui::Dummy(ImVec2(0, padding));
-      ImGui::Spring(1, 0);
-      outputsRect = ImGui_GetItemRect();
-
-      ed::PushStyleVar(ed::StyleVar_PinCorners, ImDrawFlags_RoundTop);
-      ed::BeginPin(pin.ID, ed::PinKind::Output);
-      ed::PinPivotRect(outputsRect.GetTL(), outputsRect.GetBR());
-      ed::PinRect(outputsRect.GetTL(), outputsRect.GetBR());
-      ed::EndPin();
-      ed::PopStyleVar();
-
-      if(newLinkPin && !CanCreateLink(newLinkPin, &pin) && &pin != newLinkPin)
-        outputAlpha = static_cast<int>(255 * ImGui::GetStyle().Alpha * (48.0f / 255.0f));
-    }
-    else
-      ImGui::Dummy(ImVec2(0, padding));
-
-    ImGui::Spring(0, padding * 2);
-    ImGui::EndHorizontal();
-
-    ImGui::EndVertical();
-
-    ed::EndNode();
-    ed::PopStyleVar(7);
-    ed::PopStyleColor(4);
-
-    ImDrawList *drawList = ed::GetNodeBackgroundDrawList(node.ID);
-
-    const auto topRoundCornersFlags = ImDrawFlags_RoundTop;
-    const auto bottomRoundCornersFlags = ImDrawFlags_RoundBottom;
-
-    drawList->AddRectFilled(inputsRect.GetTL() + ImVec2(0, 1), inputsRect.GetBR(),
-                            IM_COL32(static_cast<int>(255 * pinBackground.x),
-                                     static_cast<int>(255 * pinBackground.y),
-                                     static_cast<int>(255 * pinBackground.z), inputAlpha),
-                            4.0f, bottomRoundCornersFlags);
-    drawList->AddRect(inputsRect.GetTL() + ImVec2(0, 1), inputsRect.GetBR(),
-                      IM_COL32(static_cast<int>(255 * pinBackground.x),
-                               static_cast<int>(255 * pinBackground.y),
-                               static_cast<int>(255 * pinBackground.z), inputAlpha),
-                      4.0f, 1.0f, bottomRoundCornersFlags);
-    drawList->AddRectFilled(outputsRect.GetTL(), outputsRect.GetBR() - ImVec2(0, 1),
-                            IM_COL32(static_cast<int>(255 * pinBackground.x),
-                                     static_cast<int>(255 * pinBackground.y),
-                                     static_cast<int>(255 * pinBackground.z), outputAlpha),
-                            4.0f, topRoundCornersFlags);
-    drawList->AddRect(outputsRect.GetTL(), outputsRect.GetBR() - ImVec2(0, 1),
-                      IM_COL32(static_cast<int>(255 * pinBackground.x),
-                               static_cast<int>(255 * pinBackground.y),
-                               static_cast<int>(255 * pinBackground.z), outputAlpha),
-                      4.0f, 1.0f, topRoundCornersFlags);
-    drawList->AddRectFilled(contentRect.GetTL(), contentRect.GetBR(), IM_COL32(24, 64, 128, 200), 0.0f);
-    drawList->AddRect(contentRect.GetTL(), contentRect.GetBR(), IM_COL32(48, 128, 255, 100), 0.0f);
-  }
-}
-
-void DrawHoudiniNodes(Pin *newLinkPin)
-{
-  for(Node &node : g_nv.nodes)
-  {
-    if(node.Type != NodeType::Houdini)
-      continue;
-
-    const float rounding = 10.0f;
-    const float padding = 12.0f;
-
-    ed::PushStyleColor(ed::StyleColor_NodeBg, ImColor(229, 229, 229, 200));
-    ed::PushStyleColor(ed::StyleColor_NodeBorder, ImColor(125, 125, 125, 200));
-    ed::PushStyleColor(ed::StyleColor_PinRect, ImColor(229, 229, 229, 60));
-    ed::PushStyleColor(ed::StyleColor_PinRectBorder, ImColor(125, 125, 125, 60));
-
-    const ImVec4 pinBackground = ed::GetStyle().Colors[ed::StyleColor_NodeBg];
-
-    ed::PushStyleVar(ed::StyleVar_NodePadding, ImVec4(0, 0, 0, 0));
-    ed::PushStyleVar(ed::StyleVar_NodeRounding, rounding);
-    ed::PushStyleVar(ed::StyleVar_SourceDirection, ImVec2(0.0f, 1.0f));
-    ed::PushStyleVar(ed::StyleVar_TargetDirection, ImVec2(0.0f, -1.0f));
-    ed::PushStyleVar(ed::StyleVar_LinkStrength, 0.0f);
-    ed::PushStyleVar(ed::StyleVar_PinBorderWidth, 1.0f);
-    ed::PushStyleVar(ed::StyleVar_PinRadius, 6.0f);
-    ed::BeginNode(node.ID);
-
-    struct PinShape
-    {
-      ImRect Rect;
-      int Alpha;
-    };
-    std::vector<PinShape> pinShapes;
-
-    ImGui::BeginVertical(node.ID.AsPointer());
-    if(!node.Inputs.empty())
-    {
-      ImGui::BeginHorizontal("inputs");
-      ImGui::Spring(1, 0);
-
-      ImRect inputsRect;
-      for(Pin &pin : node.Inputs)
-      {
-        ImGui::Dummy(ImVec2(padding, padding));
-        inputsRect = ImGui_GetItemRect();
-        ImGui::Spring(1, 0);
-        inputsRect.Min.y -= padding;
-        inputsRect.Max.y -= padding;
-
-        ed::PushStyleVar(ed::StyleVar_PinCorners, ImDrawFlags_RoundAll);
-        ed::BeginPin(pin.ID, ed::PinKind::Input);
-        ed::PinPivotRect(inputsRect.GetCenter(), inputsRect.GetCenter());
-        ed::PinRect(inputsRect.GetTL(), inputsRect.GetBR());
-        ed::EndPin();
-        ed::PopStyleVar();
-
-        int inputAlpha = 200;
-        if(newLinkPin && !CanCreateLink(newLinkPin, &pin) && &pin != newLinkPin)
-          inputAlpha = static_cast<int>(255 * ImGui::GetStyle().Alpha * (48.0f / 255.0f));
-
-        pinShapes.push_back({inputsRect, inputAlpha});
-      }
-
-      ImGui::EndHorizontal();
-    }
-
-    ImGui::BeginHorizontal("content_frame");
-    ImGui::Spring(1, padding);
-
-    ImGui::BeginVertical("content", ImVec2(0.0f, 0.0f));
-    ImGui::Dummy(ImVec2(160, 0));
-    ImGui::Spring(1);
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.0f, 0.0f, 1.0f));
-    ImGui::TextUnformatted(node.Name.c_str());
-    ImGui::PopStyleColor();
-    ImGui::Spring(1);
-    ImGui::EndVertical();
-
-    ImGui::Spring(1, padding);
-    ImGui::EndHorizontal();
-
-    if(!node.Outputs.empty())
-    {
-      ImGui::BeginHorizontal("outputs");
-      ImGui::Spring(1, 0);
-
-      ImRect outputsRect;
-      for(Pin &pin : node.Outputs)
-      {
-        ImGui::Dummy(ImVec2(padding, padding));
-        outputsRect = ImGui_GetItemRect();
-        ImGui::Spring(1, 0);
-        outputsRect.Min.y += padding;
-        outputsRect.Max.y += padding;
-
-        ed::PushStyleVar(ed::StyleVar_PinCorners, ImDrawFlags_RoundAll);
-        ed::BeginPin(pin.ID, ed::PinKind::Output);
-        ed::PinPivotRect(outputsRect.GetCenter(), outputsRect.GetCenter());
-        ed::PinRect(outputsRect.GetTL(), outputsRect.GetBR());
-        ed::EndPin();
-        ed::PopStyleVar();
-
-        int outputAlpha = 200;
-        if(newLinkPin && !CanCreateLink(newLinkPin, &pin) && &pin != newLinkPin)
-          outputAlpha = static_cast<int>(255 * ImGui::GetStyle().Alpha * (48.0f / 255.0f));
-
-        pinShapes.push_back({outputsRect, outputAlpha});
-      }
-
-      ImGui::EndHorizontal();
-    }
-
-    ImGui::EndVertical();
-
-    ImDrawList *drawList = ImGui::GetWindowDrawList();
-    for(PinShape &pinShape : pinShapes)
-    {
-      const auto pinColor = IM_COL32(static_cast<int>(255 * pinBackground.x),
-                                     static_cast<int>(255 * pinBackground.y),
-                                     static_cast<int>(255 * pinBackground.z), pinShape.Alpha);
-      drawList->AddRectFilled(pinShape.Rect.GetTL(), pinShape.Rect.GetBR(), pinColor, 4.0f,
-                              ImDrawFlags_RoundAll);
-      drawList->AddRect(pinShape.Rect.GetTL(), pinShape.Rect.GetBR(), pinColor, 4.0f, 1.0f,
-                        ImDrawFlags_RoundAll);
-    }
-
-    ed::EndNode();
-    ed::PopStyleVar(7);
-    ed::PopStyleColor(4);
-  }
-}
 
 void DrawCommentNodes()
 {
@@ -2112,95 +1467,6 @@ void DrawCommentNodes()
 // Popups: create / delete / context menus (ported from the example)
 // =============================================================================
 
-void DrawCreateNewNodePopup()
-{
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8, 8));
-  if(ImGui::BeginPopup("Create New Node"))
-  {
-    const ImVec2 newNodePosition = g_nv.openPopupPosition;
-
-    Node *node = nullptr;
-    if(ImGui::MenuItem("Input Action"))
-      node = SpawnInputActionNode();
-    if(ImGui::MenuItem("Output Action"))
-      node = SpawnOutputActionNode();
-    if(ImGui::MenuItem("Branch"))
-      node = SpawnBranchNode();
-    if(ImGui::MenuItem("Do N"))
-      node = SpawnDoNNode();
-    if(ImGui::MenuItem("Set Timer"))
-      node = SpawnSetTimerNode();
-    if(ImGui::MenuItem("Less"))
-      node = SpawnLessNode();
-    if(ImGui::MenuItem("Weird"))
-      node = SpawnWeirdNode();
-    if(ImGui::MenuItem("Trace by Channel"))
-      node = SpawnTraceByChannelNode();
-    if(ImGui::MenuItem("Print String"))
-      node = SpawnPrintStringNode();
-    ImGui::Separator();
-    if(ImGui::MenuItem("Comment"))
-      node = SpawnComment();
-    ImGui::Separator();
-    if(ImGui::MenuItem("Sequence"))
-      node = SpawnTreeSequenceNode();
-    if(ImGui::MenuItem("Move To"))
-      node = SpawnTreeTaskNode();
-    if(ImGui::MenuItem("Random Wait"))
-      node = SpawnTreeTask2Node();
-    ImGui::Separator();
-    if(ImGui::MenuItem("Message"))
-      node = SpawnMessageNode();
-    ImGui::Separator();
-    if(ImGui::MenuItem("Transform"))
-      node = SpawnHoudiniTransformNode();
-    if(ImGui::MenuItem("Group"))
-      node = SpawnHoudiniGroupNode();
-
-    if(node)
-    {
-      BuildNodes();
-      g_nv.createNewNode = false;
-
-      ed::SetNodePosition(node->ID, newNodePosition);
-
-      // The popup was opened by releasing a link on empty canvas: connect the
-      // new node to that pin if the types allow it.
-      if(ed::PinId pinId = g_nv.createNodeFromPinId; pinId)
-      {
-        if(Pin *startPin = FindPin(pinId))
-        {
-          std::vector<Pin> &pins =
-              startPin->Kind == PinKind::Input ? node->Outputs : node->Inputs;
-
-          for(Pin &pin : pins)
-          {
-            if(CanCreateLink(startPin, &pin))
-            {
-              Pin *endPin = &pin;
-              if(startPin->Kind == PinKind::Input)
-                std::swap(startPin, endPin);
-
-              g_nv.links.emplace_back(Link(GetNextId(), startPin->ID, endPin->ID));
-              g_nv.links.back().Color = GetIconColor(startPin->Type);
-              break;
-            }
-          }
-        }
-      }
-
-      g_nv.createNodeFromPinId = 0;
-    }
-
-    ImGui::EndPopup();
-  }
-  else
-  {
-    g_nv.createNewNode = false;
-    g_nv.createNodeFromPinId = 0;
-  }
-  ImGui::PopStyleVar();
-}
 
 void DrawContextMenus()
 {
@@ -2295,177 +1561,12 @@ void DrawContextMenus()
     ImGui::EndPopup();
   }
 
-  DrawCreateNewNodePopup();
-
   ImGui::PopStyleVar();
 
   ed::Resume();
 }
 
-void HandleLinkAndNodeCreation()
-{
-  if(!ed::BeginCreate(ImColor(255, 255, 255), 2.0f))
-  {
-    g_nv.draggedLinkPinId = 0;
-    ed::EndCreate();
-    return;
-  }
 
-  auto showLabel = [](const char *label, ImColor color)
-  {
-    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - ImGui::GetTextLineHeight());
-    ImVec2 size = ImGui::CalcTextSize(label);
-
-    ImVec2 padding = ImGui::GetStyle().FramePadding;
-    ImVec2 spacing = ImGui::GetStyle().ItemSpacing;
-
-    ImGui::SetCursorPos(ImGui::GetCursorPos() + ImVec2(spacing.x, -spacing.y));
-
-    ImVec2 rectMin = ImGui::GetCursorScreenPos() - padding;
-    ImVec2 rectMax = ImGui::GetCursorScreenPos() + size + padding;
-
-    ImDrawList *drawList = ImGui::GetWindowDrawList();
-    drawList->AddRectFilled(rectMin, rectMax, color, size.y * 0.15f);
-    ImGui::TextUnformatted(label);
-  };
-
-  ed::PinId startPinId = 0, endPinId = 0;
-  if(ed::QueryNewLink(&startPinId, &endPinId))
-  {
-    Pin *startPin = FindPin(startPinId);
-    Pin *endPin = FindPin(endPinId);
-
-    g_nv.draggedLinkPinId = startPin ? startPin->ID : (endPin ? endPin->ID : ed::PinId(0));
-
-    if(startPin && startPin->Kind == PinKind::Input)
-    {
-      std::swap(startPin, endPin);
-      std::swap(startPinId, endPinId);
-    }
-
-    if(startPin && endPin)
-    {
-      if(endPin == startPin)
-      {
-        ed::RejectNewItem(ImColor(255, 0, 0), 2.0f);
-      }
-      else if(endPin->Kind == startPin->Kind)
-      {
-        showLabel("x Incompatible Pin Kind", ImColor(45, 32, 32, 180));
-        ed::RejectNewItem(ImColor(255, 0, 0), 2.0f);
-      }
-      else if(endPin->Type != startPin->Type)
-      {
-        showLabel("x Incompatible Pin Type", ImColor(45, 32, 32, 180));
-        ed::RejectNewItem(ImColor(255, 128, 128), 1.0f);
-      }
-      else if(IsPinLinked(endPinId))
-      {
-        showLabel("x Input Already Linked", ImColor(45, 32, 32, 180));
-        ed::RejectNewItem(ImColor(255, 0, 0), 2.0f);
-      }
-      else
-      {
-        showLabel("+ Create Link", ImColor(32, 45, 32, 180));
-        if(ed::AcceptNewItem(ImColor(128, 255, 128), 4.0f))
-        {
-          g_nv.links.emplace_back(Link(GetNextId(), startPinId, endPinId));
-          g_nv.links.back().Color = GetIconColor(startPin->Type);
-          g_nv.draggedLinkPinId = 0;
-        }
-      }
-    }
-  }
-
-  ed::PinId pinId = 0;
-  if(ed::QueryNewNode(&pinId))
-  {
-    g_nv.draggedLinkPinId = pinId;
-    if(FindPin(pinId))
-      showLabel("+ Create Node", ImColor(32, 45, 32, 180));
-
-    if(ed::AcceptNewItem())
-    {
-      g_nv.createNewNode = true;
-      g_nv.createNodeFromPinId = pinId;
-      g_nv.draggedLinkPinId = 0;
-      ed::Suspend();
-      ImGui::OpenPopup("Create New Node");
-      ed::Resume();
-    }
-  }
-
-  ed::EndCreate();
-}
-
-void HandleNodeAndLinkDeletion()
-{
-  if(!ed::BeginDelete())
-  {
-    ed::EndDelete();
-    return;
-  }
-
-  // Collect first and edit our vectors afterwards, so pointers stay valid
-  // while the editor is still iterating its own deletion lists.
-  std::vector<ed::NodeId> deletedNodes;
-  ed::NodeId nodeId = 0;
-  while(ed::QueryDeletedNode(&nodeId))
-  {
-    if(ed::AcceptDeletedItem())
-      deletedNodes.push_back(nodeId);
-  }
-
-  std::vector<ed::PinId> deletedPins;
-  for(ed::NodeId id : deletedNodes)
-  {
-    if(Node *node = FindNode(id))
-    {
-      for(Pin &pin : node->Inputs)
-        deletedPins.push_back(pin.ID);
-      for(Pin &pin : node->Outputs)
-        deletedPins.push_back(pin.ID);
-    }
-  }
-
-  if(!deletedNodes.empty())
-  {
-    g_nv.nodes.erase(std::remove_if(g_nv.nodes.begin(), g_nv.nodes.end(),
-                                      [&](const Node &node)
-                                      {
-                                        return std::find(deletedNodes.begin(), deletedNodes.end(),
-                                                         node.ID) != deletedNodes.end();
-                                      }),
-                       g_nv.nodes.end());
-
-    g_nv.links.erase(
-        std::remove_if(g_nv.links.begin(), g_nv.links.end(),
-                       [&](const Link &link)
-                       {
-                         return std::find(deletedPins.begin(), deletedPins.end(), link.StartPinID) !=
-                                    deletedPins.end() ||
-                                std::find(deletedPins.begin(), deletedPins.end(), link.EndPinID) !=
-                                    deletedPins.end();
-                       }),
-        g_nv.links.end());
-
-    BuildNodes();
-  }
-
-  ed::LinkId linkId = 0;
-  while(ed::QueryDeletedLink(&linkId))
-  {
-    if(ed::AcceptDeletedItem())
-    {
-      auto it = std::find_if(g_nv.links.begin(), g_nv.links.end(),
-                             [&](const Link &link) { return link.ID == linkId; });
-      if(it != g_nv.links.end())
-        g_nv.links.erase(it);
-    }
-  }
-
-  ed::EndDelete();
-}
 
 void DrawEditorContent()
 {
@@ -2480,22 +1581,11 @@ void DrawEditorContent()
 
     util::BlueprintNodeBuilder builder;
 
-    DrawBlueprintAndSimpleNodes(newLinkPin, builder);
     DrawStatescriptNodes(newLinkPin, builder);
-    DrawTreeNodes(newLinkPin);
-    DrawHoudiniNodes(newLinkPin);
     DrawCommentNodes();
 
     for(Link &link : g_nv.links)
       ed::Link(link.ID, link.StartPinID, link.EndPinID, link.Color, 2.0f);
-
-    if(!g_nv.createNewNode)
-    {
-      if(!g_nv.readOnly && g_nv.graphMode != GraphMode::Statescript)
-        HandleLinkAndNodeCreation();
-      if(!g_nv.readOnly)
-        HandleNodeAndLinkDeletion();
-    }
 
     ImGui::SetCursorScreenPos(cursorTopLeft);
   }
@@ -2511,12 +1601,6 @@ void DrawEditorContent()
     ImGui::OpenPopup("Pin Context Menu");
   else if(ed::ShowLinkContextMenu(&g_nv.contextLinkId))
     ImGui::OpenPopup("Link Context Menu");
-  else if(g_nv.graphMode != GraphMode::Statescript && ed::ShowBackgroundContextMenu())
-  {
-    ImGui::OpenPopup("Create New Node");
-    g_nv.createNewNode = true;
-    g_nv.createNodeFromPinId = 0;
-  }
 
   ed::Resume();
 
@@ -2534,28 +1618,13 @@ void Init()
   if(g_nv.editor)
     DestroyEditor();
 
-  g_nv.graphModel.database() = statescript::Database();
-  g_nv.statescriptGraphIndex = 11;
+  g_nv.graphModel.SetDatabase(statescript::Database());
   g_nv.statescriptNodeIds.clear();
   g_nv.statescriptGroups.clear();
   g_nv.linkedPins.clear();
   g_nv.statescriptLayoutPending = false;
   g_nv.statescriptHighlightNode = 0;
-  g_nv.graphMode = GraphMode::Statescript;
-
-  statescript::Database database;
-  if(LoadStatescriptDatabase(std::string(), database))
-  {
-    g_nv.graphModel.database() = std::move(database);
-    if(g_nv.statescriptGraphIndex < 0 ||
-       g_nv.statescriptGraphIndex >=
-           static_cast<int>(g_nv.graphModel.database().graphs.size()))
-      g_nv.statescriptGraphIndex = 0;
-  }
-  else
-  {
-    g_nv.graphModel.database() = std::move(database);
-  }
+  g_nv.graphModel.Load(std::string());
 
   CreateEditor();
 }
