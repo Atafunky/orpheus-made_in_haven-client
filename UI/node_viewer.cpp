@@ -31,6 +31,17 @@ const char *GetNodeTypeName(NodeType type)
   return type == NodeType::Comment ? "Comment" : "Statescript";
 }
 
+constexpr const char *kDefaultStatescriptGraphPath =
+    "D:/Games/Overwatch.MULTi.1.74.0.0.104319-DevHackers/ORPHEUS/runtime-data/data/"
+    "game_graphs_174.json.gz";
+
+std::string DefaultStatescriptGraphPath()
+{
+  if(const char *overridePath = std::getenv("OV_GAME_GRAPHS"); overridePath && *overridePath)
+    return overridePath;
+  return kDefaultStatescriptGraphPath;
+}
+
 bool MatchGraphFilter(const statescript::Graph &graph, int arrayIndex, const std::string &needle)
 {
   if(needle.empty())
@@ -542,7 +553,7 @@ void Viewer::Init()
 {
   EditorScope scope;
   impl_ = std::make_unique<Impl>();
-  impl_->graphModel.Load({});
+  impl_->graphModel.Load(DefaultStatescriptGraphPath());
   impl_->RebuildEditor();
 }
 
