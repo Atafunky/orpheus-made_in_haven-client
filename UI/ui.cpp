@@ -40,7 +40,13 @@ std::uint64_t g_LastScriptRevision = 0;
 std::unordered_map<std::string, double> g_ChangedVariableUntil;
 std::string g_InspectedMatch;
 bool g_ShowDemoWindow = false;
+bool g_ObservationMode = false;
 float g_WindowScale = 1.0f;
+
+ImGuiWindowFlags DebuggerWindowFlags()
+{
+  return g_ObservationMode ? ImGuiWindowFlags_NoInputs : 0;
+}
 
 const debug_client::ScriptVariable *FindVariable(
     const std::vector<debug_client::ScriptVariable> &variables, std::uint32_t id) {
@@ -293,7 +299,8 @@ void DrawRemoteDebugger(const overlay_ui::FrameInfo &info,
   if (g_InspectorOpen && g_DebugClient.connected()) {
     bool open = true;
     ImGui::SetNextWindowSize(ImVec2(760.0f, 520.0f), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Match Inspector", &open)) {
+    ImGui::SetNextWindowBgAlpha(g_ObservationMode ? 0.04f : 1.0f);
+    if (ImGui::Begin("Match Inspector", &open, DebuggerWindowFlags())) {
       if (g_DebugClient.player_script()) {
         if (ImGui::Button("Back to actors")) {
           g_InspectedEntity = 0;
@@ -316,7 +323,9 @@ void DrawRemoteDebugger(const overlay_ui::FrameInfo &info,
   ImGui::SetNextWindowSize(ImVec2(720.0f, 720.0f), ImGuiCond_FirstUseEver);
   ImGui::SetNextWindowPos(ImVec2(40.0f, 40.0f), ImGuiCond_FirstUseEver);
   bool visible = g_Visible;
-  const bool mainContentsVisible = ImGui::Begin("Made in Haven - Remote Debugger", &visible);
+  ImGui::SetNextWindowBgAlpha(g_ObservationMode ? 0.04f : 1.0f);
+  const bool mainContentsVisible = ImGui::Begin("Made in Haven - Remote Debugger", &visible,
+                                                 DebuggerWindowFlags());
   if (mainContentsVisible && ImGui::BeginTabBar("##debugger_tabs")) {
     if (ImGui::BeginTabItem("Debugger")) {
       ImGui::TextUnformatted("Remote debugger");
@@ -378,10 +387,11 @@ void DrawRemoteDebugger(const overlay_ui::FrameInfo &info,
   if (g_NodeViewerOpen) {
     bool viewerOpen = true;
     ImGui::SetNextWindowSize(ImVec2(1100.0f, 760.0f), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("StateScript Node Viewer", &viewerOpen)) {
+    ImGui::SetNextWindowBgAlpha(g_ObservationMode ? 0.04f : 1.0f);
+    if (ImGui::Begin("StateScript Node Viewer", &viewerOpen, DebuggerWindowFlags())) {
       const auto changedVariables = ActiveVariableHighlights(ImGui::GetTime());
       g_Viewer.Draw(g_DebugClient.player_script() ? &*g_DebugClient.player_script() : nullptr,
-                    &changedVariables);
+                    &changedVariables, g_ObservationMode);
     }
     ImGui::End();
     if (!viewerOpen) g_NodeViewerOpen = false;
@@ -448,6 +458,9 @@ bool Visible() { return g_Visible; }
 void SetVisible(bool visible) { g_Visible = visible; }
 
 void ToggleVisible() { g_Visible = !g_Visible; }
+
+bool ObservationMode() { return g_ObservationMode; }
+void ToggleObservationMode() { g_ObservationMode = !g_ObservationMode; }
 } // namespace overlay_ui
 
 // =============================================================================

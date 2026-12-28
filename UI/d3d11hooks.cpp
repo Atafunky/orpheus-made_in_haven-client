@@ -755,6 +755,15 @@ LRESULT CALLBACK Hooked_WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpara
     return 0;
   }
 
+  if(msg == WM_KEYDOWN && wparam == VK_F2 && (lparam & (1LL << 30)) == 0)
+  {
+    overlay_ui::ToggleObservationMode();
+    AppendLog(HookLogLevel_Comment,
+              overlay_ui::ObservationMode() ? "observation mode enabled (F2)"
+                                             : "observation mode disabled (F2)");
+    return 0;
+  }
+
   if(overlay_ui::Visible() && g_ImGuiReady && ImGui::GetCurrentContext())
   {
     const bool handled = ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam) != 0;

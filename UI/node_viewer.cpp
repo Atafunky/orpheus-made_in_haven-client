@@ -129,13 +129,15 @@ struct Viewer::Impl
                         bool truncated, const std::string &scopeKey,
                         const std::unordered_set<std::string> *changedVariables);
   void DrawVariableSidebar(const debug_client::PlayerScript *script,
-                           const std::unordered_set<std::string> *changedVariables);
+                           const std::unordered_set<std::string> *changedVariables,
+                           bool observationMode);
   void QueueGraphSelection(std::uint32_t graphId, const debug_client::PlayerScript &script);
   void DrawContextMenus();
   void DrawEditorContent(const debug_client::PlayerScript *script,
                          const std::unordered_set<std::string> *changedVariables);
   void Draw(const debug_client::PlayerScript *script,
-            const std::unordered_set<std::string> *changedVariables);
+            const std::unordered_set<std::string> *changedVariables,
+            bool observationMode);
 };
 
 Node *Viewer::Impl::FindNode(ed::NodeId id)
@@ -310,7 +312,8 @@ void Viewer::Impl::DrawVariableList(const char *label,
 
 void Viewer::Impl::DrawVariableSidebar(
     const debug_client::PlayerScript *script,
-    const std::unordered_set<std::string> *changedVariables)
+    const std::unordered_set<std::string> *changedVariables,
+    bool observationMode)
 {
   if(!script)
   {
@@ -319,7 +322,8 @@ void Viewer::Impl::DrawVariableSidebar(
     ImGui::PopStyleColor();
     return;
   }
-  ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.075f, 0.09f, 0.12f, 0.96f));
+  if(!observationMode)
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.075f, 0.09f, 0.12f, 0.96f));
   ImGui::BeginChild("##script_summary", ImVec2(0, 70.0f), true);
   ImGui::TextColored(ImVec4(0.42f, 0.78f, 1.0f, 1.0f), "STATE SCRIPT");
   ImGui::Text("Entity  %016llX", static_cast<unsigned long long>(script->entity));
@@ -328,7 +332,8 @@ void Viewer::Impl::DrawVariableSidebar(
   ImGui::TextDisabled("%zu graph instances  ·  %zu recent node events",
                       script->instances.size(), script->executions.size());
   ImGui::EndChild();
-  ImGui::PopStyleColor();
+  if(!observationMode)
+    ImGui::PopStyleColor();
   ImGui::Spacing();
   DrawVariableList("Entity scope", script->variables, script->variablesTruncated,
                    "entity", changedVariables);
@@ -336,10 +341,13 @@ void Viewer::Impl::DrawVariableSidebar(
   {
     ImGui::PushID(static_cast<int>(instance.id));
     ImGui::Spacing();
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.065f, 0.075f, 0.10f, 0.92f));
+    if(!observationMode)
+      ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.065f, 0.075f, 0.10f, 0.92f));
+    const ImGuiChildFlags cardFlags = observationMode
+        ? ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize
+        : ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize;
     ImGui::BeginChild(("##instance_card_" + std::to_string(instance.id)).c_str(),
-                      ImVec2(0, 0), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY |
-                      ImGuiChildFlags_AlwaysAutoResize);
+                      ImVec2(0, 0), cardFlags);
     char graphLabel[48]{};
     std::snprintf(graphLabel, sizeof(graphLabel), "Graph 0x%04X", instance.graph);
     if(ImGui::SmallButton(graphLabel))
@@ -355,7 +363,8 @@ void Viewer::Impl::DrawVariableSidebar(
     DrawVariableList("Instance scope", instance.variables, instance.variablesTruncated,
                      "instance/" + std::to_string(instance.id), changedVariables);
     ImGui::EndChild();
-    ImGui::PopStyleColor();
+    if(!observationMode)
+      ImGui::PopStyleColor();
     ImGui::PopID();
   }
   if(script->instancesTruncated || script->observationsTruncated)
@@ -500,7 +509,8 @@ void Viewer::Impl::DrawEditorContent(
 }
 
 void Viewer::Impl::Draw(const debug_client::PlayerScript *script,
-                        const std::unordered_set<std::string> *changedVariables)
+                        const std::unordered_set<std::string> *changedVariables,
+                        bool observationMode)
 {
   if(graphSelectionPending)
   {
@@ -528,7 +538,7 @@ void Viewer::Impl::Draw(const debug_client::PlayerScript *script,
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
     ImGui::BeginChild("##variables", ImVec2(0, 0));
-    DrawVariableSidebar(script, changedVariables);
+    DrawVariableSidebar(script, changedVariables, observationMode);
     ImGui::EndChild();
     ImGui::TableNextColumn();
     ImGui::BeginChild("##graph", ImVec2(0, 0));
@@ -572,7 +582,8 @@ bool Viewer::SelectGraph(std::uint32_t graphId, const std::vector<int> &observed
 }
 
 void Viewer::Draw(const debug_client::PlayerScript *script,
-                  const std::unordered_set<std::string> *changedVariables)
+                  const std::unordered_set<std::string> *changedVariables,
+                  bool observationMode)
 {
   if(!impl_)
   {
@@ -580,7 +591,7 @@ void Viewer::Draw(const debug_client::PlayerScript *script,
     return;
   }
   ImGui::PushID(this);
-  impl_->Draw(script, changedVariables);
+  impl_->Draw(script, changedVariables, observationMode);
   ImGui::PopID();
 }
 } // namespace node_viewer

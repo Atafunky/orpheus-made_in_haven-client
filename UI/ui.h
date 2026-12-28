@@ -60,4 +60,6 @@ void Draw(const FrameInfo &info, const std::vector<LogEntry> &log);
 bool Visible();
 void SetVisible(bool visible);
 void ToggleVisible();
+bool ObservationMode();
+void ToggleObservationMode();
 }    // namespace overlay_ui

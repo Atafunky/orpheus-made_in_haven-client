@@ -24,7 +24,8 @@ public:
   void Shutdown();
   bool SelectGraph(std::uint32_t graphId, const std::vector<int> &observedItems);
   void Draw(const debug_client::PlayerScript *script,
-            const std::unordered_set<std::string> *changedVariables = nullptr);
+            const std::unordered_set<std::string> *changedVariables = nullptr,
+            bool observationMode = false);
 
 private:
   struct Impl;
