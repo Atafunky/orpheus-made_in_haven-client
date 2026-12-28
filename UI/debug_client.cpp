@@ -54,6 +54,9 @@ void Client::Disconnect() {
   }
   connected_ = false; status_ = "Disconnected"; build_.clear(); lobbyPlayers_ = 0;
   rooms_.clear(); matches_.clear(); matchesTruncated_ = false; supportsDetail_ = false; supportsScriptInspection_ = false;
+  subscription_ = Subscription::None;
+  subscriptionMatchId_.clear();
+  subscriptionEntity_ = 0;
   detail_.reset(); playerScript_.reset(); scriptRevision_ = 0;
   receiveBuffer_.clear(); receiveQueue_.clear();
 }
@@ -114,18 +117,30 @@ bool Client::SendFrame(const proto::Frame &frame) {
 }
 
 bool Client::SubscribeLobby() {
+  subscription_ = Subscription::Lobby;
+  subscriptionMatchId_.clear();
+  subscriptionEntity_ = 0;
   rooms_.clear(); detail_.reset(); playerScript_.reset(); status_ = "Waiting for lobby data";
   proto::Frame frame; frame.mutable_subscribe_lobby(); return SendFrame(frame);
 }
 bool Client::SubscribeMatches() {
+  subscription_ = Subscription::Matches;
+  subscriptionMatchId_.clear();
+  subscriptionEntity_ = 0;
   matches_.clear(); detail_.reset(); playerScript_.reset(); matchesTruncated_ = false; status_ = "Waiting for match list";
   proto::Frame frame; frame.mutable_subscribe_matches(); return SendFrame(frame);
 }
 bool Client::SubscribeMatch(std::string id) {
+  subscription_ = Subscription::Match;
+  subscriptionMatchId_ = id;
+  subscriptionEntity_ = 0;
   detail_.reset(); playerScript_.reset(); status_ = "Waiting for match data";
   proto::Frame frame; frame.mutable_subscribe_match()->set_id(id); return SendFrame(frame);
 }
 bool Client::SubscribePlayerScript(std::string matchId, std::uint64_t entity) {
+  subscription_ = Subscription::PlayerScript;
+  subscriptionMatchId_ = matchId;
+  subscriptionEntity_ = entity;
   detail_.reset(); playerScript_.reset(); status_ = "Waiting for StateScript data";
   proto::Frame frame;
   auto *query = frame.mutable_subscribe_player_script();
@@ -167,20 +182,35 @@ void Client::Pump() {
 }
 
 void Client::Apply(const proto::Frame &frame) {
-  if(frame.has_error()) { status_ = frame.error().message(); return; }
+  if(frame.has_error()) {
+    // Only discard data for the active view. A response from a subscription
+    // that was replaced can still be in the socket queue during a transition.
+    if(subscription_ == Subscription::Match)
+      detail_.reset();
+    else if(subscription_ == Subscription::PlayerScript) {
+      playerScript_.reset();
+      ++scriptRevision_;
+    }
+    status_ = frame.error().message();
+    return;
+  }
   if(frame.has_lobby_state()) {
+    if(subscription_ != Subscription::Lobby) return;
     lobbyPlayers_ = static_cast<int>(frame.lobby_state().connected_players()); rooms_.clear();
     for(const auto &room : frame.lobby_state().rooms())
       rooms_.push_back(Room{room.id(), room.name(), room.status(), static_cast<int>(room.players())});
     status_ = "Connected"; return;
   }
   if(frame.has_matches_state()) {
+    if(subscription_ != Subscription::Matches) return;
     matches_.clear(); matchesTruncated_ = frame.matches_state().truncated();
     for(const auto &match : frame.matches_state().matches()) matches_.push_back(Match{match.id(), match.name(), match.map()});
     status_ = "Connected"; return;
   }
   if(frame.has_match_state()) {
+    if(subscription_ != Subscription::Match) return;
     const auto &state = frame.match_state();
+    if(!subscriptionMatchId_.empty() && state.id() != subscriptionMatchId_) return;
     MatchDetail detail{state.id(), state.tick(), state.truncated(), {}};
     for(const auto &actor : state.actors())
       detail.actors.push_back(Actor{actor.entity(), actor.is_player(), actor.team(), actor.alive(),
@@ -191,7 +221,11 @@ void Client::Apply(const proto::Frame &frame) {
     return;
   }
   if(frame.has_player_script_state()) {
+    if(subscription_ != Subscription::PlayerScript) return;
     const auto &state = frame.player_script_state();
+    if((!subscriptionMatchId_.empty() && state.match_id() != subscriptionMatchId_) ||
+       (subscriptionEntity_ != 0 && state.entity() != subscriptionEntity_))
+      return;
     PlayerScript script;
     script.entity = state.entity(); script.nowMs = state.now_ms();
     script.observationsTruncated = state.observations_truncated();

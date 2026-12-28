@@ -43,6 +43,27 @@ bool g_ShowDemoWindow = false;
 bool g_ObservationMode = false;
 float g_WindowScale = 1.0f;
 
+  void ClearScriptInspectorState()
+  {
+    g_InspectedEntity = 0;
+    g_ViewerEntity = 0;
+    g_PreviousScript.reset();
+    g_ChangedVariableUntil.clear();
+    g_NodeViewerOpen = false;
+  }
+
+  void ReturnToMatchActors()
+  {
+    const std::string matchId = g_InspectedMatch;
+    ClearScriptInspectorState();
+    if (!matchId.empty())
+      g_DebugClient.SubscribeMatch(matchId);
+    else if (g_DebugPage == DebugPage::Matches)
+      g_DebugClient.SubscribeMatches();
+    else
+      g_DebugClient.SubscribeLobby();
+  }
+
 ImGuiWindowFlags DebuggerWindowFlags()
 {
   return g_ObservationMode ? ImGuiWindowFlags_NoInputs : 0;
@@ -276,10 +297,22 @@ void DrawRemoteDebugger(const overlay_ui::FrameInfo &info,
   g_DebugClient.Pump();
   if (g_DebugClient.script_revision() != g_LastScriptRevision) {
     g_LastScriptRevision = g_DebugClient.script_revision();
-    if (g_DebugClient.player_script())
-      RecordVariableChanges(*g_DebugClient.player_script(), ImGui::GetTime());
-    else
+    if (g_DebugClient.player_script()) {
+      const auto &script = *g_DebugClient.player_script();
+      if (g_InspectedEntity != 0 && script.entity != g_InspectedEntity)
+        ReturnToMatchActors();
+      else
+        RecordVariableChanges(script, ImGui::GetTime());
+    } else {
       g_PreviousScript.reset();
+      g_ChangedVariableUntil.clear();
+      if (g_InspectedEntity != 0)
+        ReturnToMatchActors();
+      else {
+        g_ViewerEntity = 0;
+        g_NodeViewerOpen = false;
+      }
+    }
   }
   if (g_DebugClient.player_script() &&
       g_DebugClient.player_script()->entity != g_ViewerEntity) {
@@ -301,12 +334,18 @@ void DrawRemoteDebugger(const overlay_ui::FrameInfo &info,
     ImGui::SetNextWindowSize(ImVec2(760.0f, 520.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowBgAlpha(g_ObservationMode ? 0.04f : 1.0f);
     if (ImGui::Begin("Match Inspector", &open, DebuggerWindowFlags())) {
-      if (g_DebugClient.player_script()) {
+      const auto *script = g_DebugClient.player_script()
+          ? &*g_DebugClient.player_script() : nullptr;
+      const bool inspectingEntity = g_InspectedEntity != 0;
+      const bool scriptMatchesEntity = script && script->entity == g_InspectedEntity;
+      if (inspectingEntity) {
         if (ImGui::Button("Back to actors")) {
-          g_InspectedEntity = 0;
-          g_DebugClient.SubscribeMatch(g_InspectedMatch);
+          ReturnToMatchActors();
+        } else if (scriptMatchesEntity) {
+          DrawPlayerScript(*script);
+        } else {
+          ImGui::TextDisabled("The inspected hero is no longer available. Returning to actors...");
         }
-        DrawPlayerScript(*g_DebugClient.player_script());
       } else if (g_DebugClient.detail())
         DrawMatchDetail(*g_DebugClient.detail());
       else
@@ -315,7 +354,7 @@ void DrawRemoteDebugger(const overlay_ui::FrameInfo &info,
     ImGui::End();
     if (!open) {
       g_InspectorOpen = false;
-      g_InspectedEntity = 0;
+      ClearScriptInspectorState();
       g_InspectedMatch.clear();
       if (g_DebugPage == DebugPage::Matches) g_DebugClient.SubscribeMatches();
     }
@@ -333,6 +372,8 @@ void DrawRemoteDebugger(const overlay_ui::FrameInfo &info,
         if (ImGui::Button("Disconnect")) {
           g_DebugClient.Disconnect();
           g_InspectorOpen = false;
+          ClearScriptInspectorState();
+          g_InspectedMatch.clear();
         }
         ImGui::SameLine();
         ImGui::Text("%s  |  %s", g_DebugHost, g_DebugClient.build().c_str());

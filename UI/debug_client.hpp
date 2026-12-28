@@ -56,6 +56,7 @@ public:
   std::uint64_t script_revision() const { return scriptRevision_; }
 
 private:
+  enum class Subscription { None, Lobby, Matches, Match, PlayerScript };
   static std::uintptr_t invalid_socket();
   bool SendFrame(const proto::Frame &frame);
   bool ReadAvailable();
@@ -63,6 +64,9 @@ private:
   void Fail(const char *message);
   std::uintptr_t socket_ = invalid_socket();
   bool connected_ = false;
+  Subscription subscription_ = Subscription::None;
+  std::string subscriptionMatchId_;
+  std::uint64_t subscriptionEntity_ = 0;
   std::string status_ = "Disconnected", build_;
   int lobbyPlayers_ = 0;
   std::vector<Room> rooms_;
