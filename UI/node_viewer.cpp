@@ -275,9 +275,9 @@ void Viewer::Impl::DrawVariableList(const char *label,
                        ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
                        ImGuiTableFlags_SizingStretchProp))
   {
-    ImGui::TableSetupColumn("ID", ImGuiTableColumnFlags_WidthFixed, 78.0f);
+    ImGui::TableSetupColumn("ID", ImGuiTableColumnFlags_WidthFixed, 112.0f);
     ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
-    ImGui::TableSetupColumn("State", ImGuiTableColumnFlags_WidthFixed, 58.0f);
+    ImGui::TableSetupColumn("State", ImGuiTableColumnFlags_WidthFixed, 84.0f);
     for(const auto &variable : variables)
     {
       ImGui::PushID(static_cast<int>(variable.id));
@@ -322,7 +322,7 @@ void Viewer::Impl::DrawVariableSidebar(
   ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.075f, 0.09f, 0.12f, 0.96f));
   ImGui::BeginChild("##script_summary", ImVec2(0, 70.0f), true);
   ImGui::TextColored(ImVec4(0.42f, 0.78f, 1.0f, 1.0f), "STATE SCRIPT");
-  ImGui::Text("Entity  %08llX", static_cast<unsigned long long>(script->entity));
+  ImGui::Text("Entity  %016llX", static_cast<unsigned long long>(script->entity));
   ImGui::SameLine();
   ImGui::TextDisabled("VM %llums", static_cast<unsigned long long>(script->nowMs));
   ImGui::TextDisabled("%zu graph instances  ·  %zu recent node events",
@@ -523,7 +523,7 @@ void Viewer::Impl::Draw(const debug_client::PlayerScript *script,
                        ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV,
                        ImVec2(0, 0)))
   {
-    ImGui::TableSetupColumn("Entity variables", ImGuiTableColumnFlags_WidthFixed, 280.0f);
+    ImGui::TableSetupColumn("Entity variables", ImGuiTableColumnFlags_WidthFixed, 360.0f);
     ImGui::TableSetupColumn("Graph", ImGuiTableColumnFlags_WidthStretch);
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
