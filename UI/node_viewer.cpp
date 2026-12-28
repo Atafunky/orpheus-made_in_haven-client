@@ -258,63 +258,103 @@ void Viewer::Impl::DrawVariableList(const char *label,
                                     bool truncated, const std::string &scopeKey,
                                     const std::unordered_set<std::string> *changedVariables)
 {
-  ImGui::Text("%s%s", label, truncated ? "  (truncated)" : "");
+  ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.74f, 0.82f, 0.92f, 1.0f));
+  ImGui::TextUnformatted(label);
+  ImGui::PopStyleColor();
+  ImGui::SameLine();
+  ImGui::TextDisabled("%zu%s", variables.size(), truncated ? "  ·  truncated" : "");
   if(variables.empty())
   {
-    ImGui::TextDisabled("No variables");
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.48f, 0.53f, 0.61f, 1.0f));
+    ImGui::TextUnformatted("No values in this scope");
+    ImGui::PopStyleColor();
     return;
   }
-  for(const auto &variable : variables)
+  ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(6.0f, 4.0f));
+  if(ImGui::BeginTable(("##vars_" + scopeKey).c_str(), 3,
+                       ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
+                       ImGuiTableFlags_SizingStretchProp))
   {
-    ImGui::PushID(static_cast<int>(variable.id));
-    const bool changed = changedVariables &&
-        changedVariables->contains(scopeKey + "/" + std::to_string(variable.id));
-    if(changed)
-      ImGui::TextColored(ImVec4(1.0f, 0.72f, 0.18f, 1.0f), "* 0x%08X", variable.id);
-    else
-      ImGui::Text("  0x%08X", variable.id);
-    ImGui::SameLine();
-    if(changed)
+    ImGui::TableSetupColumn("ID", ImGuiTableColumnFlags_WidthFixed, 78.0f);
+    ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("State", ImGuiTableColumnFlags_WidthFixed, 58.0f);
+    for(const auto &variable : variables)
     {
-      ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.82f, 0.38f, 1.0f));
-      ImGui::TextWrapped("%s", variable.value.c_str());
+      ImGui::PushID(static_cast<int>(variable.id));
+      const bool changed = changedVariables &&
+          changedVariables->contains(scopeKey + "/" + std::to_string(variable.id));
+      ImGui::TableNextRow();
+      if(changed)
+        ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, IM_COL32(135, 86, 22, 105));
+      ImGui::TableNextColumn();
+      ImGui::PushStyleColor(ImGuiCol_Text, changed ? ImVec4(1.0f, 0.78f, 0.26f, 1.0f)
+                                                   : ImVec4(0.55f, 0.72f, 0.91f, 1.0f));
+      ImGui::Text("0x%08X", variable.id);
       ImGui::PopStyleColor();
+      ImGui::TableNextColumn();
+      ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x);
+      ImGui::TextWrapped("%s", variable.value.empty() ? "<empty>" : variable.value.c_str());
+      ImGui::PopTextWrapPos();
+      ImGui::TableNextColumn();
+      ImGui::PushStyleColor(ImGuiCol_Text, variable.resolved
+                                             ? ImVec4(0.40f, 0.86f, 0.62f, 1.0f)
+                                             : ImVec4(0.95f, 0.47f, 0.43f, 1.0f));
+      ImGui::TextUnformatted(variable.resolved ? "resolved" : "pending");
+      ImGui::PopStyleColor();
+      ImGui::PopID();
     }
-    else
-      ImGui::TextWrapped("%s", variable.value.c_str());
-    ImGui::PopID();
+    ImGui::EndTable();
   }
+  ImGui::PopStyleVar();
 }
 
 void Viewer::Impl::DrawVariableSidebar(
     const debug_client::PlayerScript *script,
     const std::unordered_set<std::string> *changedVariables)
 {
-  ImGui::TextUnformatted("Entity variables");
-  ImGui::Separator();
   if(!script)
   {
-    ImGui::TextDisabled("Inspect a player to load its variables.");
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.60f, 0.68f, 1.0f));
+    ImGui::TextWrapped("Inspect a player to load StateScript variables.");
+    ImGui::PopStyleColor();
     return;
   }
-  ImGui::Text("Entity 0x%08llX", static_cast<unsigned long long>(script->entity));
-  ImGui::TextDisabled("VM time %llums", static_cast<unsigned long long>(script->nowMs));
-  ImGui::Separator();
+  ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.075f, 0.09f, 0.12f, 0.96f));
+  ImGui::BeginChild("##script_summary", ImVec2(0, 70.0f), true);
+  ImGui::TextColored(ImVec4(0.42f, 0.78f, 1.0f, 1.0f), "STATE SCRIPT");
+  ImGui::Text("Entity  %08llX", static_cast<unsigned long long>(script->entity));
+  ImGui::SameLine();
+  ImGui::TextDisabled("VM %llums", static_cast<unsigned long long>(script->nowMs));
+  ImGui::TextDisabled("%zu graph instances  ·  %zu recent node events",
+                      script->instances.size(), script->executions.size());
+  ImGui::EndChild();
+  ImGui::PopStyleColor();
+  ImGui::Spacing();
   DrawVariableList("Entity scope", script->variables, script->variablesTruncated,
                    "entity", changedVariables);
   for(const auto &instance : script->instances)
   {
-    ImGui::Separator();
     ImGui::PushID(static_cast<int>(instance.id));
+    ImGui::Spacing();
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.065f, 0.075f, 0.10f, 0.92f));
+    ImGui::BeginChild(("##instance_card_" + std::to_string(instance.id)).c_str(),
+                      ImVec2(0, 0), true, ImGuiWindowFlags_AlwaysAutoResize);
     char graphLabel[48]{};
-    std::snprintf(graphLabel, sizeof(graphLabel), "0x%04X", instance.graph);
+    std::snprintf(graphLabel, sizeof(graphLabel), "Graph 0x%04X", instance.graph);
     if(ImGui::SmallButton(graphLabel))
       QueueGraphSelection(instance.graph, *script);
     if(ImGui::IsItemHovered()) ImGui::SetTooltip("Switch viewer to this graph");
     ImGui::SameLine();
     ImGui::TextDisabled("instance %u", instance.id);
+    if(instance.parentInstance)
+    {
+      ImGui::SameLine();
+      ImGui::TextDisabled("mounted from %u", *instance.parentInstance);
+    }
     DrawVariableList("Instance scope", instance.variables, instance.variablesTruncated,
                      "instance/" + std::to_string(instance.id), changedVariables);
+    ImGui::EndChild();
+    ImGui::PopStyleColor();
     ImGui::PopID();
   }
   if(script->instancesTruncated || script->observationsTruncated)

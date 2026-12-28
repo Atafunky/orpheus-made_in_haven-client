@@ -213,12 +213,12 @@ void DrawNodes(ViewState &view, const std::unordered_set<void *> &linkedPins,
                            ? (*nodeHeat)[static_cast<std::uint32_t>(node.SsItem)] : 0.0f;
     const bool active = heat > 0.0f;
     const int glow = static_cast<int>(255.0f * std::pow(std::clamp(heat, 0.0f, 1.0f), 0.72f));
-    builder.Begin(node.ID);
     if(active)
     {
       ed::PushStyleColor(ed::StyleColor_NodeBg, ImColor(255, 132, 32, 42 + glow / 2));
       ed::PushStyleColor(ed::StyleColor_NodeBorder, ImColor(255, 190, 64, glow));
     }
+    builder.Begin(node.ID);
     builder.Header(active ? ImColor(255, 150, 45, glow) : node.Color);
     ImGui::Spring(0);
     ImGui::TextUnformatted(node.Name.c_str());
