@@ -717,7 +717,12 @@ Pin MakeConfigPin(const std::string &field, const Json &value)
   Pin pin;
   pin.field = field;
   pin.valueClass = ClassOf(value);
-  pin.valueText = Trim(stu::FormatValue(value), 256);
+  const std::size_t valueLimit =
+      pin.valueClass == "STU_919FD47C" || pin.valueClass == "STUConfigVarExpression" ||
+              pin.valueClass == "STUConfigVarExpressionData"
+          ? 4096
+          : 256;
+  pin.valueText = Trim(stu::FormatValue(value), valueLimit);
   pin.label = PrettyFieldName(field) + " = " + Trim(pin.valueText, 64);
   pin.input = true;
   pin.config = true;

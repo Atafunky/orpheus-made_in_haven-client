@@ -15,6 +15,7 @@
 #include <imgui_internal.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <unordered_set>
@@ -94,41 +95,26 @@ std::string DefaultStatescriptGraphPath()
   return moduleDir.empty() ? std::string() : GraphPathFromIni(moduleDir / L"injector.ini");
 }
 
-bool MatchGraphFilter(const statescript::Graph &graph, int arrayIndex, const std::string &needle)
-{
-  if(needle.empty())
-    return true;
-  if(std::to_string(arrayIndex).find(needle) != std::string::npos)
-    return true;
-  if(std::to_string(graph.index).find(needle) != std::string::npos)
-    return true;
-  if(needle == "root" && graph.isRoot)
-    return true;
-  if(needle == "mode" && !graph.modeScripts.empty())
-    return true;
-  for(const std::string &mode : graph.modeScripts)
-    if(mode.find(needle) != std::string::npos)
-      return true;
-  return false;
-}
-
 } // namespace
 
 struct Viewer::Impl
 {
   statescript::GraphViewModel graphModel;
-  char filter[64] = {};
-  int nodeIdMode = 0;
   char nodeIdInput[32] = {};
-  bool showOrdinals = false;
   bool resetRequested = false;
+  bool wrapExpressions = false;
+  std::unordered_map<std::uint32_t, float> nodeHeat;
+  std::uint64_t lastExecutionSequence = 0;
 
   std::unique_ptr<ed::EditorContext, decltype(&ed::DestroyEditor)> editor{nullptr, ed::DestroyEditor};
   statescript_view::ViewState view;
   std::unordered_set<void *> linkedPins;
   int framesUntilFit = 0;
   bool layoutPending = false;
-  ed::NodeId highlightId = 0;
+  std::unordered_set<int> observedItems;
+  bool graphSelectionPending = false;
+  std::uint32_t pendingGraphId = 0;
+  std::vector<int> pendingObservedItems;
   ed::NodeId contextNodeId = 0;
   ed::LinkId contextLinkId = 0;
   ed::PinId contextPinId = 0;
@@ -138,11 +124,18 @@ struct Viewer::Impl
   Pin *FindPin(ed::PinId id);
   Node *FindStatescriptNodeByInput();
   void RebuildEditor();
-  void DrawGraphSelector();
   void DrawToolbar();
+  void DrawVariableList(const char *label, const std::vector<debug_client::ScriptVariable> &variables,
+                        bool truncated, const std::string &scopeKey,
+                        const std::unordered_set<std::string> *changedVariables);
+  void DrawVariableSidebar(const debug_client::PlayerScript *script,
+                           const std::unordered_set<std::string> *changedVariables);
+  void QueueGraphSelection(std::uint32_t graphId, const debug_client::PlayerScript &script);
   void DrawContextMenus();
-  void DrawEditorContent();
-  void Draw();
+  void DrawEditorContent(const debug_client::PlayerScript *script,
+                         const std::unordered_set<std::string> *changedVariables);
+  void Draw(const debug_client::PlayerScript *script,
+            const std::unordered_set<std::string> *changedVariables);
 };
 
 Node *Viewer::Impl::FindNode(ed::NodeId id)
@@ -188,7 +181,6 @@ void Viewer::Impl::RebuildEditor()
   ed::SetCurrentEditor(editor.get());
 
   resetRequested = false;
-  highlightId = 0;
   contextNodeId = 0;
   contextPinId = 0;
   contextLinkId = 0;
@@ -203,65 +195,12 @@ void Viewer::Impl::RebuildEditor()
 
   int nextId = 1;
   statescript_view::BuildGraph(view, *graph, nextId);
+  for(Node &node : view.nodes)
+    if(observedItems.contains(node.SsItem)) node.Color = ImColor(255, 190, 45);
   for(const Link &link : view.links)
   {
     linkedPins.insert(link.StartPinID.AsPointer());
     linkedPins.insert(link.EndPinID.AsPointer());
-  }
-}
-
-void Viewer::Impl::DrawGraphSelector()
-{
-  const statescript::Database &database = graphModel.database();
-  if(!database.loaded || database.graphs.empty())
-    return;
-
-  const int graphCount = static_cast<int>(database.graphs.size());
-  const int current = std::clamp(graphModel.selected_array_index(), 0, graphCount - 1);
-  const statescript::Graph &currentGraph = database.graphs[static_cast<size_t>(current)];
-
-  std::string display = "Graph [" + std::to_string(current) + "] id " +
-                        std::to_string(currentGraph.index);
-  if(currentGraph.isRoot)
-    display += " 璺?root";
-  if(!currentGraph.modeScripts.empty())
-    display += " 璺?mode";
-
-  ImGui::SetNextItemWidth(270.0f);
-  if(ImGui::BeginCombo("##graph_selector", display.c_str(), ImGuiComboFlags_HeightLarge))
-  {
-    ImGui::SetNextItemWidth(-1.0f);
-    ImGui::InputText("##graph_filter", filter, sizeof(filter));
-    ImGui::BeginChild("##graph_list", ImVec2(0.0f, 320.0f), false,
-                      ImGuiWindowFlags_HorizontalScrollbar);
-
-    const std::string needle = filter;
-    for(int i = 0; i < graphCount; ++i)
-    {
-      const statescript::Graph &graph = database.graphs[static_cast<size_t>(i)];
-      if(!MatchGraphFilter(graph, i, needle))
-        continue;
-
-      std::string entry = "[" + std::to_string(i) + "] id " + std::to_string(graph.index);
-      if(graph.isRoot)
-        entry += " 璺?root";
-      if(!graph.modeScripts.empty())
-      {
-        entry += " 璺?" + graph.modeScripts.front();
-        if(graph.modeScripts.size() > 1)
-          entry += " +" + std::to_string(graph.modeScripts.size() - 1);
-      }
-
-      if(ImGui::Selectable(entry.c_str(), i == current))
-      {
-        graphModel.SelectArrayIndex(i);
-        resetRequested = true;
-        ImGui::CloseCurrentPopup();
-      }
-    }
-
-    ImGui::EndChild();
-    ImGui::EndCombo();
   }
 }
 
@@ -277,9 +216,7 @@ Node *Viewer::Impl::FindStatescriptNodeByInput()
   {
     if(node.Type != NodeType::Statescript)
       continue;
-    const long long candidate = nodeIdMode == 0   ? node.SsItem
-                                : nodeIdMode == 1 ? node.SsUid
-                                                       : node.SsRid;
+    const long long candidate = node.SsItem;
     if(candidate == value)
       return &node;
   }
@@ -288,54 +225,19 @@ Node *Viewer::Impl::FindStatescriptNodeByInput()
 
 void Viewer::Impl::DrawToolbar()
 {
-  const bool statescriptAvailable = graphModel.database().loaded &&
-                                    !graphModel.database().graphs.empty();
-
-  ImGui::TextDisabled("Statescript 璺?game_graphs");
-  if(statescriptAvailable)
-  {
-    ImGui::SameLine();
-    DrawGraphSelector();
-  }
+  if(const auto *graph = graphModel.current_graph())
+    ImGui::TextDisabled("Graph 0x%04X  |  %d nodes  |  %d links  |  %d sockets  |  %d containers%s",
+                        static_cast<unsigned>(graph->index), static_cast<int>(graph->nodes.size()),
+                        static_cast<int>(graph->links.size()), graph->socketCount,
+                        graph->containerCount, graph->isRoot ? "  |  root" : "");
+  else
+    ImGui::TextDisabled("No graph selected");
 
   ImGui::SameLine();
-  if(ImGui::Button("Zoom to Content"))
-    ed::NavigateToContent();
-
+  ImGui::SetNextItemWidth(100.0f);
+  ImGui::InputText("##goto_item", nodeIdInput, sizeof(nodeIdInput), ImGuiInputTextFlags_CharsDecimal);
   ImGui::SameLine();
-  if(ImGui::Button("Show Flow"))
-  {
-    for(Link &link : view.links)
-      ed::Flow(link.ID);
-  }
-
-  ImGui::SameLine();
-  ImGui::Checkbox("Ordinals", &showOrdinals);
-
-  ImGui::SameLine();
-  if(ImGui::Button("Reset Layout"))
-    resetRequested = true;
-
-  ImGui::SameLine();
-  if(ImGui::Button("Reload data"))
-  {
-    graphModel.Reload();
-    highlightId = 0;
-    resetRequested = true;
-  }
-
-  // Jump to / highlight a node by Item (pos), UID or RID.
-  ImGui::TextDisabled("Node");
-  ImGui::SameLine();
-  static const char *const kIdModes[] = {"Item", "UID", "RID"};
-  ImGui::SetNextItemWidth(86.0f);
-  ImGui::Combo("##node_id_mode", &nodeIdMode, kIdModes, IM_ARRAYSIZE(kIdModes));
-  ImGui::SameLine();
-  ImGui::SetNextItemWidth(96.0f);
-  ImGui::InputText("##node_id_input", nodeIdInput, sizeof(nodeIdInput),
-                   ImGuiInputTextFlags_CharsDecimal);
-  ImGui::SameLine();
-  if(ImGui::Button("Go"))
+  if(ImGui::Button("Go to Item"))
   {
     if(Node *node = FindStatescriptNodeByInput())
     {
@@ -345,46 +247,89 @@ void Viewer::Impl::DrawToolbar()
     }
   }
   ImGui::SameLine();
-  if(ImGui::Button("Highlight"))
+  if(ImGui::SmallButton(wrapExpressions ? "Wrap Expr: On" : "Wrap Expr: Off"))
+    wrapExpressions = !wrapExpressions;
+  if(ImGui::IsItemHovered())
+    ImGui::SetTooltip("Wrap long expression text in graph nodes");
+}
+
+void Viewer::Impl::DrawVariableList(const char *label,
+                                    const std::vector<debug_client::ScriptVariable> &variables,
+                                    bool truncated, const std::string &scopeKey,
+                                    const std::unordered_set<std::string> *changedVariables)
+{
+  ImGui::Text("%s%s", label, truncated ? "  (truncated)" : "");
+  if(variables.empty())
   {
-    if(Node *node = FindStatescriptNodeByInput())
-      highlightId = node->ID;
+    ImGui::TextDisabled("No variables");
+    return;
   }
-  if(highlightId)
+  for(const auto &variable : variables)
   {
+    ImGui::PushID(static_cast<int>(variable.id));
+    const bool changed = changedVariables &&
+        changedVariables->contains(scopeKey + "/" + std::to_string(variable.id));
+    if(changed)
+      ImGui::TextColored(ImVec4(1.0f, 0.72f, 0.18f, 1.0f), "* 0x%08X", variable.id);
+    else
+      ImGui::Text("  0x%08X", variable.id);
     ImGui::SameLine();
-    if(ImGui::Button("Clear Highlight"))
-      highlightId = 0;
+    if(changed)
+    {
+      ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.82f, 0.38f, 1.0f));
+      ImGui::TextWrapped("%s", variable.value.c_str());
+      ImGui::PopStyleColor();
+    }
+    else
+      ImGui::TextWrapped("%s", variable.value.c_str());
+    ImGui::PopID();
   }
+}
 
-  ImGui::TextDisabled("%d rendered nodes, %d links, %.0f FPS",
-                      static_cast<int>(view.nodes.size()),
-                      static_cast<int>(view.links.size()), ImGui::GetIO().Framerate);
-
-  if(const auto *current = graphModel.current_graph())
+void Viewer::Impl::DrawVariableSidebar(
+    const debug_client::PlayerScript *script,
+    const std::unordered_set<std::string> *changedVariables)
+{
+  ImGui::TextUnformatted("Entity variables");
+  ImGui::Separator();
+  if(!script)
   {
-    const auto &graph = *current;
-    ImGui::TextDisabled(
-        "graph [%d] id %d  璺? %d nodes, %d links, %d sockets, %d containers%s",
-        graph.arrayIndex, graph.index, static_cast<int>(graph.nodes.size()),
-        static_cast<int>(graph.links.size()), graph.socketCount, graph.containerCount,
-        graph.isRoot ? "  璺? root" : "");
-
-    const statescript::Database &database = graphModel.database();
-    ImGui::TextDisabled("%s  璺? %d graphs (%d loaded), %d nodes, %d sockets loaded",
-                        database.path.c_str(), database.graphCount,
-                        database.loadedGraphCount, database.totalNodes,
-                        database.totalSockets);
+    ImGui::TextDisabled("Inspect a player to load its variables.");
+    return;
   }
+  ImGui::Text("Entity 0x%08llX", static_cast<unsigned long long>(script->entity));
+  ImGui::TextDisabled("VM time %llums", static_cast<unsigned long long>(script->nowMs));
+  ImGui::Separator();
+  DrawVariableList("Entity scope", script->variables, script->variablesTruncated,
+                   "entity", changedVariables);
+  for(const auto &instance : script->instances)
+  {
+    ImGui::Separator();
+    ImGui::PushID(static_cast<int>(instance.id));
+    char graphLabel[48]{};
+    std::snprintf(graphLabel, sizeof(graphLabel), "0x%04X", instance.graph);
+    if(ImGui::SmallButton(graphLabel))
+      QueueGraphSelection(instance.graph, *script);
+    if(ImGui::IsItemHovered()) ImGui::SetTooltip("Switch viewer to this graph");
+    ImGui::SameLine();
+    ImGui::TextDisabled("instance %u", instance.id);
+    DrawVariableList("Instance scope", instance.variables, instance.variablesTruncated,
+                     "instance/" + std::to_string(instance.id), changedVariables);
+    ImGui::PopID();
+  }
+  if(script->instancesTruncated || script->observationsTruncated)
+    ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.25f, 1.0f), "Snapshot is truncated.");
+}
 
-  if(!graphModel.database().error.empty())
-    ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.45f, 1.0f), "game_graphs: %s",
-                       graphModel.database().error.c_str());
-
-  if(graphModel.database().loaded && !graphModel.database().schemaLoaded &&
-     !graphModel.database().schemaError.empty())
-    ImGui::TextColored(ImVec4(1.0f, 0.80f, 0.30f, 1.0f), "stu schema: %s",
-                       graphModel.database().schemaError.c_str());
+void Viewer::Impl::QueueGraphSelection(std::uint32_t graphId,
+                                       const debug_client::PlayerScript &script)
+{
+  pendingGraphId = graphId;
+  pendingObservedItems.clear();
+  for(const auto &site : script.observations)
+    if(site.graph == graphId)
+      pendingObservedItems.push_back(static_cast<int>(site.node));
+  graphSelectionPending = true;
 }
 
 void Viewer::Impl::DrawContextMenus()
@@ -479,13 +424,18 @@ void Viewer::Impl::DrawContextMenus()
   ed::Resume();
 }
 
-void Viewer::Impl::DrawEditorContent()
+void Viewer::Impl::DrawEditorContent(
+    const debug_client::PlayerScript *script,
+    const std::unordered_set<std::string> *changedVariables)
 {
   ed::Begin("Node editor");
   {
     ImVec2 cursorTopLeft = ImGui::GetCursorScreenPos();
 
-    statescript_view::DrawNodes(view, linkedPins);
+    const auto *graph = graphModel.current_graph();
+    statescript_view::DrawNodes(view, linkedPins, script,
+                                graph ? graph->index : -1, wrapExpressions, changedVariables,
+                                &nodeHeat, &lastExecutionSequence);
     statescript_view::DrawGroups(view);
 
     for(Link &link : view.links)
@@ -508,93 +458,52 @@ void Viewer::Impl::DrawEditorContent()
   DrawContextMenus();
 }
 
-void Viewer::Impl::Draw()
+void Viewer::Impl::Draw(const debug_client::PlayerScript *script,
+                        const std::unordered_set<std::string> *changedVariables)
 {
+  if(graphSelectionPending)
+  {
+    graphSelectionPending = false;
+    if(graphModel.SelectGraphId(static_cast<int>(pendingGraphId)))
+    {
+      observedItems.clear();
+      observedItems.insert(pendingObservedItems.begin(), pendingObservedItems.end());
+      RebuildEditor();
+    }
+    pendingObservedItems.clear();
+  }
   EditorScope scope;
   ed::SetCurrentEditor(editor.get());
   DrawToolbar();
   if(resetRequested)
     RebuildEditor();
 
-  if(framesUntilFit > 0 && --framesUntilFit == 0 &&
-     ed::GetNodeCount() > 0)
-    ed::NavigateToContent();
-
-  DrawEditorContent();
-
-  ed::End();
-
-  // Node sizes are only known after the nodes were submitted once; fit the
-  // statescript graph then. The view is zoomed to the content on the next
-  // frame, after the new positions have been applied.
-  if(layoutPending)
+  if(ImGui::BeginTable("##viewer_layout", 2,
+                       ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV,
+                       ImVec2(0, 0)))
   {
-    if(const auto *graph = graphModel.current_graph())
-      statescript_layout::LayoutGraph(view, *graph);
-    layoutPending = false;
-  }
+    ImGui::TableSetupColumn("Entity variables", ImGuiTableColumnFlags_WidthFixed, 280.0f);
+    ImGui::TableSetupColumn("Graph", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableNextRow();
+    ImGui::TableNextColumn();
+    ImGui::BeginChild("##variables", ImVec2(0, 0));
+    DrawVariableSidebar(script, changedVariables);
+    ImGui::EndChild();
+    ImGui::TableNextColumn();
+    ImGui::BeginChild("##graph", ImVec2(0, 0));
+    if(framesUntilFit > 0 && --framesUntilFit == 0 && ed::GetNodeCount() > 0)
+      ed::NavigateToContent();
+    DrawEditorContent(script, changedVariables);
+    ed::End();
 
-  auto editorMin = ImGui::GetItemRectMin();
-  auto editorMax = ImGui::GetItemRectMax();
-
-  if(highlightId)
-  {
-    if(Node *highlight = FindNode(highlightId))
+    if(layoutPending)
     {
-      ImDrawList *drawList = ImGui::GetWindowDrawList();
-      drawList->PushClipRect(editorMin, editorMax);
-      ImVec2 p0 = ed::GetNodePosition(highlight->ID);
-      ImVec2 p1 = p0 + ed::GetNodeSize(highlight->ID);
-      p0 = ed::CanvasToScreen(p0);
-      p1 = ed::CanvasToScreen(p1);
-      // GetCurrentZoom() returns the canvas inverse scale (1 / zoom).
-      const float inverseZoom = std::max(0.0001f, ed::GetCurrentZoom());
-      const float zoom = 1.0f / inverseZoom;
-      const float expand = 5.0f * zoom;
-      const float thickness = std::clamp(2.5f * zoom, 1.0f, 8.0f);
-      drawList->AddRect(p0 - ImVec2(expand, expand), p1 + ImVec2(expand, expand),
-                        IM_COL32(255, 210, 40, 255), 6.0f * zoom, 0, thickness);
-      drawList->PopClipRect();
+      if(const auto *graph = graphModel.current_graph())
+        statescript_layout::LayoutGraph(view, *graph);
+      layoutPending = false;
     }
-    else
-    {
-      highlightId = 0;
-    }
-  }
-
-  if(showOrdinals)
-  {
-    int nodeCount = ed::GetNodeCount();
-    std::vector<ed::NodeId> orderedNodeIds;
-    orderedNodeIds.resize(static_cast<size_t>(nodeCount));
-    ed::GetOrderedNodeIds(orderedNodeIds.data(), nodeCount);
-
-    ImDrawList *drawList = ImGui::GetWindowDrawList();
-    drawList->PushClipRect(editorMin, editorMax);
-
-    int ordinal = 0;
-    for(ed::NodeId nodeId : orderedNodeIds)
-    {
-      ImVec2 p0 = ed::GetNodePosition(nodeId);
-      ImVec2 p1 = p0 + ed::GetNodeSize(nodeId);
-      p0 = ed::CanvasToScreen(p0);
-      p1 = ed::CanvasToScreen(p1);
-
-      ImGuiTextBuffer buffer;
-      buffer.appendf("#%d", ordinal++);
-
-      ImVec2 textSize = ImGui::CalcTextSize(buffer.c_str());
-      ImVec2 padding = ImVec2(2.0f, 2.0f);
-      ImVec2 widgetSize = textSize + padding * 2;
-
-      ImVec2 widgetPosition = ImVec2(p1.x, p0.y) + ImVec2(0.0f, -widgetSize.y);
-      drawList->AddRectFilled(widgetPosition, widgetPosition + widgetSize,
-                              IM_COL32(100, 80, 80, 190), 3.0f, ImDrawFlags_RoundAll);
-      drawList->AddRect(widgetPosition, widgetPosition + widgetSize,
-                        IM_COL32(200, 160, 160, 190), 3.0f, 1.0f, ImDrawFlags_RoundAll);
-      drawList->AddText(widgetPosition + padding, IM_COL32(255, 255, 255, 255), buffer.c_str());
-    }
-    drawList->PopClipRect();
+    ImGui::EndChild();
+    ImGui::EndTable();
   }
 }
 
@@ -611,7 +520,18 @@ void Viewer::Init()
 
 void Viewer::Shutdown() { impl_.reset(); }
 
-void Viewer::Draw()
+bool Viewer::SelectGraph(std::uint32_t graphId, const std::vector<int> &observedItems)
+{
+  if(!impl_ || !impl_->graphModel.SelectGraphId(static_cast<int>(graphId)))
+    return false;
+  impl_->observedItems.clear();
+  impl_->observedItems.insert(observedItems.begin(), observedItems.end());
+  impl_->RebuildEditor();
+  return true;
+}
+
+void Viewer::Draw(const debug_client::PlayerScript *script,
+                  const std::unordered_set<std::string> *changedVariables)
 {
   if(!impl_)
   {
@@ -619,7 +539,7 @@ void Viewer::Draw()
     return;
   }
   ImGui::PushID(this);
-  impl_->Draw();
+  impl_->Draw(script, changedVariables);
   ImGui::PopID();
 }
 } // namespace node_viewer

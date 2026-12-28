@@ -1,6 +1,12 @@
 #pragma once
 
 #include <memory>
+#include <cstdint>
+#include <string>
+#include <unordered_set>
+#include <vector>
+
+#include "UI/debug_snapshot.hpp"
 
 namespace node_viewer
 {
@@ -16,7 +22,9 @@ public:
 
   void Init();
   void Shutdown();
-  void Draw(); // Inside an active ImGui window.
+  bool SelectGraph(std::uint32_t graphId, const std::vector<int> &observedItems);
+  void Draw(const debug_client::PlayerScript *script,
+            const std::unordered_set<std::string> *changedVariables = nullptr);
 
 private:
   struct Impl;

@@ -9,7 +9,10 @@
 
 #include <string>
 #include <unordered_set>
+#include <unordered_map>
 #include <vector>
+
+#include "UI/debug_snapshot.hpp"
 
 namespace statescript { struct Graph; }
 
@@ -86,6 +89,10 @@ struct ViewState
 };
 
 void BuildGraph(ViewState &view, const statescript::Graph &graph, int &nextId);
-void DrawNodes(ViewState &view, const std::unordered_set<void *> &linkedPins);
+void DrawNodes(ViewState &view, const std::unordered_set<void *> &linkedPins,
+               const debug_client::PlayerScript *script, int graphId, bool wrapExpressions,
+               const std::unordered_set<std::string> *changedVariables,
+               std::unordered_map<std::uint32_t, float> *nodeHeat,
+               std::uint64_t *lastExecutionSequence);
 void DrawGroups(ViewState &view);
 } // namespace statescript_view

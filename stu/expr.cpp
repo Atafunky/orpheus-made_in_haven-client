@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <iomanip>
 #include <sstream>
 #include <unordered_map>
@@ -120,7 +121,29 @@ std::string VariableText(bool is_entity, uint32_t id, const ExprFormatOptions &o
     if(!resolved.empty())
       return resolved;
   }
-  return std::string(is_entity ? "entity[" : "instance[") + std::to_string(id) + "]";
+  std::ostringstream key;
+  key << "0x" << std::uppercase << std::hex << id;
+  return std::string(is_entity ? "entity[" : "instance[") + key.str() + "]";
+}
+
+std::string IdentifierText(uint32_t id)
+{
+  std::ostringstream text;
+  text << "0x" << std::uppercase << std::hex << id;
+  return text.str();
+}
+
+std::string DynamicKeyText(const std::string &key)
+{
+  if(key.empty() || key.front() == '(' || key.front() == '-' || key.front() == '+')
+    return key;
+  char *end = nullptr;
+  const int base = key.size() > 2 && key[0] == '0' && (key[1] == 'x' || key[1] == 'X') ? 16 : 10;
+  const char *digits = base == 16 ? key.c_str() + 2 : key.c_str();
+  const unsigned long long value = std::strtoull(digits, &end, base);
+  if(end == digits || *end != '\0' || value > UINT32_MAX)
+    return key;
+  return IdentifierText(static_cast<uint32_t>(value));
 }
 
 uint32_t DynamicId(const Json *dynamics, std::size_t index)
@@ -430,7 +453,7 @@ struct Decompiler
     case 7: // PushId
     {
       RequireDyn(ins.a);
-      stack.push_back(std::to_string(DynamicId(dynamics, ins.a)));
+      stack.push_back(IdentifierText(DynamicId(dynamics, ins.a)));
       return continue_with(std::move(stack));
     }
 
@@ -455,14 +478,15 @@ struct Decompiler
     {
       const std::string key = Pop(stack);
       const char *scope = ins.op == 11 ? "instance" : "entity";
-      stack.push_back("parent(" + std::to_string(ins.a) + ")." + scope + "[" + key + "]");
+      stack.push_back("parent(" + std::to_string(ins.a) + ")." + scope + "[" +
+                      DynamicKeyText(key) + "]");
       return continue_with(std::move(stack));
     }
 
     case 13: // LoadParam
     {
       RequireDyn(ins.a);
-      stack.push_back("param[" + std::to_string(DynamicId(dynamics, ins.a)) + "]");
+      stack.push_back("param[" + IdentifierText(DynamicId(dynamics, ins.a)) + "]");
       return continue_with(std::move(stack));
     }
 
@@ -578,7 +602,7 @@ struct Decompiler
     {
       const std::string key = Pop(stack);
       const char *scope = ins.op == 31 ? "instance" : "entity";
-      stack.push_back(std::string(scope) + "[" + key + "]");
+      stack.push_back(std::string(scope) + "[" + DynamicKeyText(key) + "]");
       return continue_with(std::move(stack));
     }
 

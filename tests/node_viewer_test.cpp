@@ -139,7 +139,7 @@ void DrawHostWindow(node_viewer::Viewer &viewer)
   ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
   ImGui::Begin("Node Viewer Test Host", nullptr, flags);
-  viewer.Draw();
+  viewer.Draw(nullptr);
   ImGui::End();
   ImGui::PopStyleVar(2);
 }

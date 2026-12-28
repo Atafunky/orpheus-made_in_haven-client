@@ -1,5 +1,9 @@
 ﻿cmake-build-debug/
 .idea/
+cmake-build-protobuf-*/
+.deps/
+$prefix/
+*.obj
 *.user
 *.suo
 *.VC.db

@@ -4,6 +4,14 @@
 #include "UI/utilities/builders.h"
 #include "UI/utilities/widgets.h"
 
+#include <algorithm>
+#include <cstdlib>
+#include <cstdio>
+#include <string>
+#include <unordered_set>
+#include <unordered_map>
+#include <cmath>
+
 namespace statescript_view
 {
 namespace util = ax::NodeEditor::Utilities;
@@ -34,17 +42,184 @@ void DrawPin(const Pin &pin, bool connected, int alpha)
   ax::Widgets::Icon(ImVec2(24.0f, 24.0f), icon, connected, PinColor(pin.Type),
                     ImColor(32, 32, 32, alpha));
 }
+
+bool IsExpressionPin(const Pin &pin)
+{
+  return pin.IsConfig &&
+         (pin.ValueClass == "STU_919FD47C" || pin.ValueClass == "STUConfigVarExpression" ||
+          pin.ValueClass == "STUConfigVarExpressionData");
+}
+
+std::string ExpandedExpressionLabel(const Pin &pin)
+{
+  const std::size_t separator = pin.Name.find(" = ");
+  const std::string field = separator == std::string::npos ? pin.Name : pin.Name.substr(0, separator);
+  return field + " = " + pin.ValueText;
+}
+
+const debug_client::ScriptVariable *FindVariable(
+    const std::vector<debug_client::ScriptVariable> &variables, std::uint32_t id)
+{
+  for(const auto &variable : variables)
+    if(variable.id == id)
+      return &variable;
+  return nullptr;
+}
+
+std::string ExpressionResults(const Pin &pin, const debug_client::PlayerScript *script,
+                              int graphId,
+                              const std::unordered_set<std::string> *changedVariables,
+                              bool *hasChanged)
+{
+  if(!script || !IsExpressionPin(pin))
+    return {};
+
+  std::string result;
+  std::unordered_set<std::string> shown;
+  const std::string &expression = pin.ValueText;
+  for(const char *scope : {"entity[0x", "instance[0x"})
+  {
+    const bool entityScope = scope[0] == 'e';
+    std::size_t cursor = 0;
+    while((cursor = expression.find(scope, cursor)) != std::string::npos)
+    {
+      const std::size_t idBegin = cursor + std::char_traits<char>::length(scope);
+      const std::size_t idEnd = expression.find(']', idBegin);
+      if(idEnd == std::string::npos)
+      {
+        cursor = idBegin;
+        continue;
+      }
+      const std::string idText = expression.substr(idBegin, idEnd - idBegin);
+      char *end = nullptr;
+      const unsigned long parsed = std::strtoul(idText.c_str(), &end, 16);
+      if(end == idText.c_str() || *end != '\0' || parsed > 0xFFFFFFFFUL)
+      {
+        cursor = idEnd + 1;
+        continue;
+      }
+      const auto id = static_cast<std::uint32_t>(parsed);
+      char key[32]{};
+      std::snprintf(key, sizeof(key), "%s0x%X", entityScope ? "entity[" : "instance[", id);
+      if(entityScope)
+      {
+        if(const auto *variable = FindVariable(script->variables, id))
+        {
+          if(changedVariables && changedVariables->contains("entity/" + std::to_string(id)))
+            *hasChanged = true;
+          if(shown.insert(key).second)
+            result += (result.empty() ? "" : "  ") + std::string(key) + "] = " +
+                      (variable->resolved ? variable->value : "<unresolved>");
+        }
+      }
+      else
+      {
+        for(const auto &instance : script->instances)
+        {
+          if(graphId >= 0 && static_cast<int>(instance.graph) != graphId)
+            continue;
+          if(const auto *variable = FindVariable(instance.variables, id))
+          {
+            if(changedVariables &&
+               changedVariables->contains("instance/" + std::to_string(instance.id) + "/" +
+                                          std::to_string(id)))
+              *hasChanged = true;
+            char instanceLabel[64]{};
+            std::snprintf(instanceLabel, sizeof(instanceLabel), "%s] #%u", key, instance.id);
+            if(shown.insert(instanceLabel).second)
+              result += (result.empty() ? "" : "  ") + std::string(instanceLabel) + " = " +
+                        (variable->resolved ? variable->value : "<unresolved>");
+          }
+        }
+      }
+      cursor = idEnd + 1;
+    }
+  }
+  return result;
+}
+
+void DrawConfigText(const Pin &pin, const debug_client::PlayerScript *script, int graphId,
+                    bool wrapExpressions,
+                    const std::unordered_set<std::string> *changedVariables)
+{
+  if(IsExpressionPin(pin) && wrapExpressions)
+  {
+    const std::string label = ExpandedExpressionLabel(pin);
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 260.0f);
+    ImGui::TextWrapped("%s", label.c_str());
+    ImGui::PopTextWrapPos();
+  }
+  else if(!pin.Name.empty())
+  {
+    ImGui::TextUnformatted(pin.Name.c_str());
+  }
+
+  bool changed = false;
+  const std::string values = ExpressionResults(pin, script, graphId, changedVariables, &changed);
+  if(!values.empty())
+  {
+    ImGui::PushStyleColor(ImGuiCol_Text, changed ? ImVec4(1.0f, 0.78f, 0.22f, 1.0f)
+                                                 : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 260.0f);
+    ImGui::TextWrapped("=> %s", values.c_str());
+    ImGui::PopTextWrapPos();
+    ImGui::PopStyleColor();
+  }
+}
+
+bool IsNodeActive(const Node &node, const debug_client::PlayerScript *script, int graphId)
+{
+  if(!script || node.SsState < 0)
+    return false;
+  for(const auto &instance : script->instances)
+  {
+    if(static_cast<int>(instance.graph) != graphId)
+      continue;
+    for(const auto &state : instance.activeStates)
+      if(static_cast<int>(state.raw) == node.SsState)
+        return true;
+  }
+  return false;
+}
 } // namespace
 
-void DrawNodes(ViewState &view, const std::unordered_set<void *> &linkedPins)
+void DrawNodes(ViewState &view, const std::unordered_set<void *> &linkedPins,
+               const debug_client::PlayerScript *script, int graphId, bool wrapExpressions,
+               const std::unordered_set<std::string> *changedVariables,
+               std::unordered_map<std::uint32_t, float> *nodeHeat,
+               std::uint64_t *lastExecutionSequence)
 {
   util::BlueprintNodeBuilder builder;
+  if(script && nodeHeat && lastExecutionSequence)
+  {
+    for(const auto &event : script->executions)
+    {
+      if(event.sequence <= *lastExecutionSequence || static_cast<int>(event.graph) != graphId)
+        continue;
+      (*nodeHeat)[event.node] = 1.0f;
+      *lastExecutionSequence = std::max(*lastExecutionSequence, event.sequence);
+    }
+    for(auto it = nodeHeat->begin(); it != nodeHeat->end(); )
+    {
+      it->second *= std::exp(-ImGui::GetIO().DeltaTime / 0.42f);
+      if(it->second < 0.01f) it = nodeHeat->erase(it); else ++it;
+    }
+  }
   for(Node &node : view.nodes)
   {
     if(node.Type != NodeType::Statescript)
       continue;
+    const float heat = nodeHeat && node.SsItem >= 0 && nodeHeat->contains(static_cast<std::uint32_t>(node.SsItem))
+                           ? (*nodeHeat)[static_cast<std::uint32_t>(node.SsItem)] : 0.0f;
+    const bool active = heat > 0.0f;
+    const int glow = static_cast<int>(255.0f * std::pow(std::clamp(heat, 0.0f, 1.0f), 0.72f));
     builder.Begin(node.ID);
-    builder.Header(node.Color);
+    if(active)
+    {
+      ed::PushStyleColor(ed::StyleColor_NodeBg, ImColor(255, 132, 32, 42 + glow / 2));
+      ed::PushStyleColor(ed::StyleColor_NodeBorder, ImColor(255, 190, 64, glow));
+    }
+    builder.Header(active ? ImColor(255, 150, 45, glow) : node.Color);
     ImGui::Spring(0);
     ImGui::TextUnformatted(node.Name.c_str());
     ImGui::Spring(1);
@@ -58,9 +233,9 @@ void DrawNodes(ViewState &view, const std::unordered_set<void *> &linkedPins)
       DrawPin(pin, linkedPins.find(pin.ID.AsPointer()) != linkedPins.end(),
               static_cast<int>(ImGui::GetStyle().Alpha * 255));
       ImGui::Spring(0);
-      if(!pin.Name.empty())
+      if(!pin.Name.empty() || IsExpressionPin(pin))
       {
-        ImGui::TextUnformatted(pin.Name.c_str());
+        DrawConfigText(pin, script, graphId, wrapExpressions, changedVariables);
         ImGui::Spring(0);
       }
       builder.EndInput();
@@ -80,6 +255,7 @@ void DrawNodes(ViewState &view, const std::unordered_set<void *> &linkedPins)
       builder.EndOutput();
     }
     builder.End();
+    if(active) ed::PopStyleColor(2);
     node.Size = ed::GetNodeSize(node.ID);
   }
 }

@@ -13,6 +13,20 @@ endif()
 
 option(IMGUI_OVERLAY_BUILD_TESTS "Build the hooking library tests" ON)
 option(IMGUI_OVERLAY_BUILD_NODE_VIEWER_TEST "Build the standalone node viewer test window (Win32 + D3D11)" ON)
+option(IMGUI_OVERLAY_BUILD_UI_TEST "Build the standalone overlay UI test window (Win32 + D3D11)" ON)
+option(IMGUI_OVERLAY_BUILD_DEBUGGER_PROTOCOL_TEST "Build the headless remote debugger protocol smoke test" ON)
+
+# The package selects matching Debug/Release libraries and brings in Abseil
+# and utf8_range. Use C++20 and the default MSVC /MD[d] for all three.
+list(PREPEND CMAKE_PREFIX_PATH "${CMAKE_CURRENT_SOURCE_DIR}/.deps/protobuf-install")
+set(CMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO Release)
+set(CMAKE_MAP_IMPORTED_CONFIG_MINSIZEREL Release)
+find_package(Protobuf CONFIG REQUIRED)
+
+set(DEBUGGER_PROTO_SOURCES
+        generated/remote_debugger.pb.h
+        generated/remote_debugger.pb.cc
+)
 
 # -----------------------------------------------------------------------------
 # Standalone hook management library (no dependency on common/ or strings/)
@@ -62,6 +76,11 @@ endif()
 add_subdirectory(external/imgui-node-editor)
 
 set(ZLIB_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/external/zlib)
+set(ZLIB_STATIC "${ZLIB_ROOT}/lib/libzs.lib")
+set(ZLIB_DEBUG "${CMAKE_CURRENT_SOURCE_DIR}/.deps/zlib-debug/libzsd.lib")
+if(EXISTS "${ZLIB_DEBUG}")
+    set(ZLIB_STATIC debug "${ZLIB_DEBUG}" optimized "${ZLIB_STATIC}")
+endif()
 set(IMGUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/external/imgui_Stack_Layout)
 set(IMGUI_NODE_EDITOR_DIR ${CMAKE_CURRENT_SOURCE_DIR}/external/imgui-node-editor)
 set(IMGUI_SOURCES
@@ -78,6 +97,10 @@ set(IMGUI_SOURCES
 add_library(d3d11_imgui_hook SHARED
         UI/ui.cpp
         UI/ui.h
+        UI/debug_client.hpp
+        UI/debug_client.cpp
+        UI/debug_snapshot.hpp
+        ${DEBUGGER_PROTO_SOURCES}
         UI/d3d11hooks.cpp
         UI/node_viewer.hpp
         UI/node_viewer.cpp
@@ -113,6 +136,7 @@ target_include_directories(d3d11_imgui_hook PRIVATE
         ${CMAKE_SOURCE_DIR}/external/json
         ${CMAKE_SOURCE_DIR}/external/imgui-node-editor
         ${ZLIB_ROOT}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/generated
 )
 
 target_link_libraries(d3d11_imgui_hook PRIVATE
@@ -120,7 +144,9 @@ target_link_libraries(d3d11_imgui_hook PRIVATE
         dxgi
         hooks
         IMGUI_NODE_EDITOR
-        ${ZLIB_ROOT}/lib/libzs.lib
+        ${ZLIB_STATIC}
+        ws2_32
+        protobuf::libprotobuf-lite
 )
 
 # -----------------------------------------------------------------------------
@@ -143,6 +169,7 @@ if(IMGUI_OVERLAY_BUILD_NODE_VIEWER_TEST)
                 UI/graph_view_model.hpp
                 UI/graph_view_model.cpp
                 UI/debug_session.hpp
+                UI/debug_snapshot.hpp
                 UI/statescript_view.hpp
                 UI/statescript_view.cpp
                 UI/statescript_graph_builder.cpp
@@ -173,7 +200,7 @@ if(IMGUI_OVERLAY_BUILD_NODE_VIEWER_TEST)
                 d3d11
                 dxgi
                 IMGUI_NODE_EDITOR
-                ${ZLIB_ROOT}/lib/libzs.lib
+                ${ZLIB_STATIC}
         )
 
         add_custom_command(TARGET node_viewer_test POST_BUILD
@@ -184,6 +211,83 @@ if(IMGUI_OVERLAY_BUILD_NODE_VIEWER_TEST)
     endif()
 endif()
 
+# -----------------------------------------------------------------------------
+# Standalone overlay UI test window. This reuses the exact overlay_ui drawing
+# code from the injected DLL, with a local D3D11 host instead of a game hook.
+# -----------------------------------------------------------------------------
+if(IMGUI_OVERLAY_BUILD_UI_TEST)
+    if(NOT WIN32)
+        message(STATUS "IMGUI_OVERLAY_BUILD_UI_TEST requires Win32; skipping ui_test")
+    else()
+        add_executable(ui_test WIN32
+                tests/ui_test.cpp
+                UI/ui.cpp
+                UI/ui.h
+                UI/debug_client.hpp
+                UI/debug_client.cpp
+                UI/debug_snapshot.hpp
+                ${DEBUGGER_PROTO_SOURCES}
+                UI/node_viewer.cpp
+                UI/node_viewer.hpp
+                UI/statescript_graph.hpp
+                UI/statescript_graph.cpp
+                UI/graph_view_model.hpp
+                UI/graph_view_model.cpp
+                UI/debug_session.hpp
+                UI/statescript_view.hpp
+                UI/statescript_view.cpp
+                UI/statescript_graph_builder.cpp
+                UI/statescript_layout.hpp
+                UI/statescript_layout.cpp
+                injector/ini_file.cpp
+                injector/ini_file.h
+                stu/def.h
+                stu/def.cpp
+                stu/expr.h
+                stu/expr.cpp
+                ${IMGUI_SOURCES}
+                UI/utilities/builders.cpp
+                UI/utilities/drawing.cpp
+                UI/utilities/widgets.cpp
+        )
+        target_include_directories(ui_test PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}
+                ${IMGUI_DIR}
+                ${IMGUI_DIR}/backends
+                ${CMAKE_SOURCE_DIR}/external/json
+                ${IMGUI_NODE_EDITOR_DIR}
+                ${ZLIB_ROOT}/include
+                ${CMAKE_CURRENT_SOURCE_DIR}/generated
+        )
+        target_link_libraries(ui_test PRIVATE
+                d3d11
+                dxgi
+                ws2_32
+                IMGUI_NODE_EDITOR
+                ${ZLIB_STATIC}
+                protobuf::libprotobuf-lite
+        )
+    endif()
+endif()
+
+if(IMGUI_OVERLAY_BUILD_DEBUGGER_PROTOCOL_TEST AND WIN32)
+    add_executable(debugger_client_protocol_test
+            tests/debugger_client_protocol_test.cpp
+            UI/debug_client.hpp
+            UI/debug_client.cpp
+            ${DEBUGGER_PROTO_SOURCES}
+    )
+    target_include_directories(debugger_client_protocol_test PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+            ${CMAKE_CURRENT_SOURCE_DIR}/generated
+    )
+    target_link_libraries(debugger_client_protocol_test PRIVATE
+            ws2_32
+            protobuf::libprotobuf-lite
+    )
+endif()
+
+if(IMGUI_OVERLAY_DEPLOY_HOOK)
 add_custom_command(TARGET d3d11_imgui_hook POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory
         "D:/CODE/imgui"
@@ -196,6 +300,7 @@ add_custom_command(TARGET d3d11_imgui_hook POST_BUILD
         "${CMAKE_CURRENT_SOURCE_DIR}/injector.ini"
         "D:/CODE/imgui/injector.ini"
 )
+endif()
 
 add_custom_command(TARGET d3d11_imgui_hook POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
