@@ -338,7 +338,8 @@ void Viewer::Impl::DrawVariableSidebar(
     ImGui::Spacing();
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.065f, 0.075f, 0.10f, 0.92f));
     ImGui::BeginChild(("##instance_card_" + std::to_string(instance.id)).c_str(),
-                      ImVec2(0, 0), true, ImGuiWindowFlags_AlwaysAutoResize);
+                      ImVec2(0, 0), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY |
+                      ImGuiChildFlags_AlwaysAutoResize);
     char graphLabel[48]{};
     std::snprintf(graphLabel, sizeof(graphLabel), "Graph 0x%04X", instance.graph);
     if(ImGui::SmallButton(graphLabel))
