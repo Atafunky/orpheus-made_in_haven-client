@@ -98,6 +98,7 @@ void PrintConfig(const injector::Config& config) {
     printResource("viewer.graph_path", config.graphPath);
     printResource("viewer.stu_types", config.stuTypesPath);
     printResource("viewer.node_names", config.nodeNamesPath);
+    std::cout << "viewer.ui_scale: " << config.uiScale << '\n';
     for (size_t i = 0; i < config.dlls.size(); ++i) {
         std::cout << "dll[" << i << "]: " << injector::ToUtf8(config.dlls[i].wstring()) << '\n';
     }

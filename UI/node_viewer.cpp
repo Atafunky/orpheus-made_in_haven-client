@@ -4,13 +4,6 @@
 #include "UI/statescript_annotations.hpp"
 #include "injector/ini_file.h"
 
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
 #include <filesystem>
 
 #include <imgui_internal.h>
@@ -20,7 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
-#include <stdexcept>
+#include <exception>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -46,51 +39,13 @@ const char *GetNodeTypeName(NodeType type)
   return type == NodeType::Comment ? "Comment" : "Statescript";
 }
 
-std::filesystem::path ViewerModuleDirectory()
-{
-  HMODULE module = nullptr;
-  if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                         reinterpret_cast<LPCWSTR>(&ViewerModuleDirectory), &module))
-    return {};
-  std::wstring buffer(MAX_PATH, L'\0');
-  for(;;)
-  {
-    const DWORD length = GetModuleFileNameW(module, buffer.data(),
-                                            static_cast<DWORD>(buffer.size()));
-    if(length == 0)
-      return {};
-    if(length < buffer.size())
-    {
-      buffer.resize(length);
-      return std::filesystem::path(buffer).parent_path();
-    }
-    buffer.resize(buffer.size() * 2);
-  }
-}
-
-std::filesystem::path EnvironmentPath(const wchar_t *name)
-{
-  const DWORD needed = GetEnvironmentVariableW(name, nullptr, 0);
-  if(needed == 0) return {};
-  std::wstring value(needed, L'\0');
-  const DWORD size = GetEnvironmentVariableW(name, value.data(), needed);
-  if(size == 0 || size >= needed) return {};
-  value.resize(size);
-  return value;
-}
-
 statescript::ResourcePaths ViewerResources(const std::filesystem::path &moduleDir)
 {
-  auto iniPath = EnvironmentPath(L"OV_LAUNCHER_INI");
-  if(iniPath.empty()) iniPath = ini_file::DefaultPath(moduleDir);
-  std::vector<ini_file::Entry> entries;
-  std::error_code ec;
-  if(std::filesystem::exists(iniPath, ec)) entries = ini_file::Load(iniPath);
-  if(ec) throw std::runtime_error("Unable to access viewer INI: " + ec.message());
+  const auto iniPath = ini_file::ViewerConfigPath(moduleDir);
+  const auto entries = ini_file::LoadIfPresent(iniPath);
   const auto resolve = [&](const char *key, std::initializer_list<const wchar_t *> overrides) {
     for(const auto *name : overrides)
-      if(auto path = EnvironmentPath(name); !path.empty()) return path;
+      if(auto path = ini_file::EnvironmentPath(name); !path.empty()) return path;
     return ini_file::ResolvePath(iniPath, ini_file::FindValue(entries, "viewer", key).value_or(L""));
   };
   statescript::ResourcePaths resources;
@@ -100,6 +55,7 @@ statescript::ResourcePaths ViewerResources(const std::filesystem::path &moduleDi
   if(resources.nodeNames.empty())
   {
     resources.nodeNames = moduleDir / L"data/statescript_node_names.txt";
+    std::error_code ec;
     if(!std::filesystem::is_regular_file(resources.nodeNames, ec))
       resources.nodeNames = moduleDir / L"statescript_node_names.txt";
   }
@@ -970,7 +926,7 @@ void Viewer::Init()
 {
   EditorScope scope;
   impl_ = std::make_unique<Impl>();
-  const auto moduleDir = ViewerModuleDirectory();
+  const auto moduleDir = ini_file::ModuleDirectory();
   try
   {
     impl_->graphModel.Load(ViewerResources(moduleDir));

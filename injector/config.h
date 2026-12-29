@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#include "injector/ini_file.h"
+
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -25,6 +27,7 @@ struct Config {
     std::filesystem::path graphPath;
     std::filesystem::path stuTypesPath;
     std::filesystem::path nodeNamesPath;
+    float uiScale = ini_file::kDefaultUiScale;
 };
 
 // Finds the launcher INI beside the executable.

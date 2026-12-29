@@ -11,12 +11,14 @@
 #include "d3d11hooks.h"
 #include "imgui.h"
 #include "utilities/fonts.hpp"
+#include "injector/ini_file.h"
 
 
 #include <cmath>
 #include <algorithm>
 #include <cstdio>
 #include <cstdint>
+#include <exception>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -49,7 +51,6 @@ std::unordered_map<std::string, double> g_ChangedVariableUntil;
 std::string g_InspectedMatch;
 bool g_ShowDemoWindow = false;
 bool g_ObservationMode = false;
-float g_WindowScale = 1.0f;
 
 std::unordered_map<std::uint64_t, position_chart::History> g_PositionHistory;
 std::string g_PositionHistoryMatch;
@@ -633,10 +634,14 @@ void Init() {
   ImGui::GetStyle().WindowRounding = 4.0f;
   ImGui::GetStyle().FrameRounding = 3.0f;
   debugger_fonts::LoadChineseFont(io);
-  float xscale;
-  xscale = GetWindowScale(d3d11hooks::GetGameWindow())*1.5;
-  ImGui::GetIO().FontGlobalScale = xscale;
-  g_WindowScale = xscale;
+  float uiScale = ini_file::kDefaultUiScale;
+  try {
+    uiScale = ini_file::ViewerUiScale(ini_file::ViewerConfigPath(ini_file::ModuleDirectory()));
+  } catch (const std::exception &error) {
+    OutputDebugStringA(error.what());
+    OutputDebugStringA("\n");
+  }
+  io.FontGlobalScale = GetWindowScale(d3d11hooks::GetGameWindow()) * uiScale;
   g_Viewer.Init();
 }
 

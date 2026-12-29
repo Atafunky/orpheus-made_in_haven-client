@@ -1,6 +1,5 @@
 #include "injector/config.h"
 
-#include "injector/ini_file.h"
 #include "default_config.h"
 
 #include <stdexcept>
@@ -132,6 +131,7 @@ Config LoadConfig(const std::filesystem::path& path) {
         else if (fullKey == "viewer.graph_path") config.graphPath = resolve();
         else if (fullKey == "viewer.stu_types") config.stuTypesPath = resolve();
         else if (fullKey == "viewer.node_names") config.nodeNamesPath = resolve();
+        else if (fullKey == "viewer.ui_scale") config.uiScale = ini_file::ParseUiScale(value, line);
         else if (fullKey == "options.timeout_ms") {
             config.timeoutMs = ParseDword(value, fullKey, line, 1, 0xFFFFFFFEu);
         } else if (fullKey == "options.poll_ms") {

@@ -11,6 +11,9 @@ A Windows remote debugger for the ORPHEUS server. It requires the server's
 - **Standalone window.** Run `remote_debugger.exe` and connect to the server from
   its own window. The debugger reads viewer settings from the INI beside it.
 
+Set `[viewer] ui_scale` in the INI to adjust text size in either mode. The default
+is `1.5` times the Windows DPI scale. Restart the debugger to apply changes.
+
 Right-click graph nodes and variables to name them. Names are saved as readable
 UTF-8 in `statescript_annotations.json` beside the debugger. The overlay's **F2**
 key toggles a transparent background. Game input remains active while using the

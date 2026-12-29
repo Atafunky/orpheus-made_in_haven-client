@@ -21,6 +21,8 @@ args=--tank_NoFullScreen=1
 dll=d3d11_imgui_hook.dll
 
 [viewer]
+# Text scale multiplier applied on top of the Windows DPI scale. Restart to apply.
+ui_scale=1.5
 # Optional graph database (gzip or plain JSON). Required to browse graph nodes.
 # graph_path=data/game_graphs_174.json.gz
 # Optional STU schema for decoding graph fields and sockets.

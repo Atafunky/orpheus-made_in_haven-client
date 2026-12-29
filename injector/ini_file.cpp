@@ -8,6 +8,8 @@
 #endif
 #include <windows.h>
 
+#include <charconv>
+#include <cmath>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -119,6 +121,38 @@ std::filesystem::path DefaultPath(const std::filesystem::path& directory) {
     return preferred;
 }
 
+std::filesystem::path ModuleDirectory() {
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&ModuleDirectory), &module)) return {};
+    std::wstring buffer(MAX_PATH, L'\0');
+    for (;;) {
+        const DWORD length = GetModuleFileNameW(module, buffer.data(), static_cast<DWORD>(buffer.size()));
+        if (length == 0) return {};
+        if (length < buffer.size()) {
+            buffer.resize(length);
+            return std::filesystem::path(buffer).parent_path();
+        }
+        buffer.resize(buffer.size() * 2);
+    }
+}
+
+std::filesystem::path EnvironmentPath(const wchar_t* name) {
+    const DWORD needed = GetEnvironmentVariableW(name, nullptr, 0);
+    if (needed == 0) return {};
+    std::wstring value(needed, L'\0');
+    const DWORD size = GetEnvironmentVariableW(name, value.data(), needed);
+    if (size == 0 || size >= needed) return {};
+    value.resize(size);
+    return value;
+}
+
+std::filesystem::path ViewerConfigPath(const std::filesystem::path& moduleDirectory) {
+    if (auto path = EnvironmentPath(L"OV_LAUNCHER_INI"); !path.empty()) return path;
+    return DefaultPath(moduleDirectory);
+}
+
 std::filesystem::path ResolvePath(const std::filesystem::path& ini, const std::wstring& value) {
     if (value.empty()) return {};
     return (ini.parent_path() / std::filesystem::path(value)).lexically_normal();
@@ -187,6 +221,36 @@ std::vector<Entry> Load(const std::filesystem::path& path) {
     }
 
     return entries;
+}
+
+std::vector<Entry> LoadIfPresent(const std::filesystem::path& path) {
+    std::error_code ec;
+    const bool exists = std::filesystem::exists(path, ec);
+    if (ec) {
+        throw std::runtime_error("Unable to access INI " + ToUtf8(path.wstring()) + ": " + ec.message());
+    }
+    return exists ? Load(path) : std::vector<Entry>{};
+}
+
+float ParseUiScale(std::wstring_view value, int lineNumber) {
+    const auto text = ToUtf8(std::wstring(value));
+    float scale = 0.0f;
+    const auto end = text.data() + text.size();
+    const auto parsed = std::from_chars(text.data(), end, scale);
+    if (parsed.ec != std::errc{} || parsed.ptr != end || !std::isfinite(scale) || scale <= 0.0f) {
+        throw std::runtime_error("config: viewer.ui_scale must be a finite positive number at line " +
+                                 std::to_string(lineNumber));
+    }
+    return scale;
+}
+
+float ViewerUiScale(const std::filesystem::path& path) {
+    for (const Entry& entry : LoadIfPresent(path)) {
+        if (entry.section == "viewer" && entry.key == "ui_scale") {
+            return ParseUiScale(entry.value, entry.line);
+        }
+    }
+    return kDefaultUiScale;
 }
 
 std::optional<std::wstring> FindValue(
