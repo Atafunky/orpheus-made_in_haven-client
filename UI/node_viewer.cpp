@@ -737,13 +737,19 @@ void Viewer::Impl::DrawGraphVariableOverlay(
   const float width = std::min(390.0f, std::max(260.0f, editorSize.x * 0.36f));
   const float height = std::min(310.0f, std::max(150.0f, editorSize.y * 0.42f));
 
-  const ImVec2 restoreCursor = ImGui::GetCursorScreenPos();
-  ImGui::SetCursorScreenPos(ImVec2(editorTopLeft.x + 10.0f, editorTopLeft.y + 10.0f));
+  // Use a real sibling ImGui window for the overlay. Moving the cursor inside
+  // the graph child with SetCursorScreenPos() marks the child as having an
+  // explicit cursor position and trips ImGui's parent-boundary assertion when
+  // EndChild() runs.
+  ImGui::SetNextWindowPos(ImVec2(editorTopLeft.x + 10.0f, editorTopLeft.y + 10.0f),
+                          ImGuiCond_Always);
+  ImGui::SetNextWindowSize(ImVec2(width, height), ImGuiCond_Always);
   ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 6.0f);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 8.0f));
   ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.055f, 0.075f, 0.11f, 0.91f));
-  ImGui::BeginChild("##graph_variables_overlay", ImVec2(width, height), true,
-                    ImGuiWindowFlags_NoSavedSettings);
+  ImGui::Begin("##graph_variables_overlay", nullptr,
+               ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+               ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
   ImGui::TextColored(ImVec4(0.52f, 0.83f, 1.0f, 1.0f), "CURRENT GRAPH");
   ImGui::SameLine();
   ImGui::TextDisabled("0x%04X  ·  instance %u", currentGraphId, active->id);
@@ -751,10 +757,9 @@ void Viewer::Impl::DrawGraphVariableOverlay(
                    "instance/" + std::to_string(active->id), changedVariables,
                    active->graph, statescript_annotations::VariableScope::Instance,
                    active->id);
-  ImGui::EndChild();
+  ImGui::End();
   ImGui::PopStyleColor();
   ImGui::PopStyleVar(2);
-  ImGui::SetCursorScreenPos(restoreCursor);
 }
 
 void Viewer::Impl::Draw(const debug_client::PlayerScript *script,
@@ -815,11 +820,6 @@ void Viewer::Impl::Draw(const debug_client::PlayerScript *script,
     DrawEditorContent(script, changedVariables);
     ed::End();
 
-    // Draw the variable panel after the node editor has ended. The panel still
-    // uses absolute screen coordinates, so it remains a top-left overlay while
-    // avoiding nested ImGui windows inside ax::NodeEditor::Begin/End.
-    DrawGraphVariableOverlay(script, changedVariables, graphTopLeft, graphSize);
-
     if(layoutPending)
     {
       if(const auto *graph = graphModel.current_graph())
@@ -827,6 +827,10 @@ void Viewer::Impl::Draw(const debug_client::PlayerScript *script,
       layoutPending = false;
     }
     ImGui::EndChild();
+    // Draw the variable panel after the graph child has ended. It is a sibling
+    // window positioned over the graph, so it cannot affect the child cursor
+    // or its parent-boundary bookkeeping.
+    DrawGraphVariableOverlay(script, changedVariables, graphTopLeft, graphSize);
     ImGui::EndTable();
   }
 }
