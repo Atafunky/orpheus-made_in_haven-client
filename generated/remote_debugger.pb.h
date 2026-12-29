@@ -122,6 +122,9 @@ extern const SubscribePlayerScriptGlobalsTypeInternal SubscribePlayerScript_glob
 class Unsubscribe;
 struct UnsubscribeGlobalsTypeInternal;
 extern const UnsubscribeGlobalsTypeInternal Unsubscribe_globals_;
+class WorldEntity;
+struct WorldEntityGlobalsTypeInternal;
+extern const WorldEntityGlobalsTypeInternal WorldEntity_globals_;
 }  // namespace v1
 }  // namespace debugger
 }  // namespace orpheus
@@ -137,6 +140,300 @@ namespace v1 {
 // ===================================================================
 
 
+// -------------------------------------------------------------------
+
+class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED WorldEntity final : public ::google::protobuf::MessageLite
+/* @@protoc_insertion_point(class_definition:orpheus.debugger.v1.WorldEntity) */ {
+  using Super_ = ::google::protobuf::MessageLite;
+
+ public:
+  WorldEntity() : WorldEntity(nullptr) {}
+  ~WorldEntity() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(WorldEntity* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(WorldEntity));
+  }
+#endif
+
+  template <typename = void>
+  explicit constexpr WorldEntity(::google::protobuf::internal::ConstantInitialized,
+                           const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+                               class_data);
+
+  WorldEntity(const WorldEntity& from) : WorldEntity(nullptr, from) {}
+  WorldEntity(WorldEntity&& from) noexcept : WorldEntity(nullptr, ::std::move(from)) {}
+  WorldEntity& operator=(const WorldEntity& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  WorldEntity& operator=(WorldEntity&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  [[nodiscard]] const ::std::string& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::std::string>(::google::protobuf::internal::GetEmptyString);
+  }
+  [[nodiscard]] ::std::string* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::std::string>();
+  }
+
+  [[nodiscard]] static const WorldEntity& default_instance() {
+    return *::google::protobuf::internal::MessageGlobalsBase::ToDefaultInstance<WorldEntity>(&WorldEntity_globals_);
+  }
+  static constexpr int kIndexInFileMessages = 15;
+  friend void swap(WorldEntity& a, WorldEntity& b) { a.Swap(&b); }
+  void Swap(WorldEntity* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(WorldEntity* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  [[nodiscard]] WorldEntity* PROTOBUF_NONNULL
+  New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return Super_::DefaultConstruct<WorldEntity>(arena);
+  }
+  void CopyFrom(const WorldEntity& from);
+  void MergeFrom(const WorldEntity& from) { WorldEntity::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  [[nodiscard]] bool IsInitialized() const {
+    return true;
+  }
+  private:
+  static void Clear(::google::protobuf::MessageLite& msg);
+  [[nodiscard]] static::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  [[nodiscard]] static ::uint8_t* PROTOBUF_NULLABLE _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NULLABLE target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  ABSL_ATTRIBUTE_REINITIALIZES PROTOBUF_ALWAYS_INLINE void Clear() {
+    Clear(*this);
+  }
+  PROTOBUF_ALWAYS_INLINE [[nodiscard]] ::size_t ByteSizeLong() const {
+    return ByteSizeLong(*this);
+  }
+  PROTOBUF_ALWAYS_INLINE [[nodiscard]] ::uint8_t* PROTOBUF_NULLABLE
+  _InternalSerialize(::uint8_t* PROTOBUF_NULLABLE target,
+                     ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL
+                         stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() final;
+  [[nodiscard]] ::size_t ByteSizeLong() const final;
+  [[nodiscard]] ::uint8_t* PROTOBUF_NULLABLE _InternalSerialize(
+      ::uint8_t* PROTOBUF_NULLABLE target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  [[nodiscard]] int GetCachedSize() const {
+    return _impl_._cached_size_.Get();
+  }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(WorldEntity* PROTOBUF_NONNULL other);
+
+ private:
+  static ::absl::string_view FullMessageName() { return "orpheus.debugger.v1.WorldEntity"; }
+
+  explicit WorldEntity(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  WorldEntity(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const WorldEntity& from);
+  WorldEntity(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, WorldEntity&& from) noexcept
+      : WorldEntity(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+
+ public:
+
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kNameFieldNumber = 3,
+    kKindFieldNumber = 4,
+    kDefinitionFieldNumber = 2,
+    kEntityFieldNumber = 1,
+    kOwnerFieldNumber = 5,
+    kTeamFieldNumber = 6,
+    kParentFieldNumber = 7,
+    kHealthFieldNumber = 8,
+    kMaxHealthFieldNumber = 9,
+    kXFieldNumber = 10,
+    kYFieldNumber = 11,
+    kZFieldNumber = 12,
+  };
+  // string name = 3;
+  void clear_name() ;
+  [[nodiscard]] const ::std::string& name() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_name(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_name();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_name();
+  void set_allocated_name(::std::string* PROTOBUF_NULLABLE value);
+  // string kind = 4;
+  void clear_kind() ;
+  [[nodiscard]] const ::std::string& kind() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_kind(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_kind();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_kind();
+  void set_allocated_kind(::std::string* PROTOBUF_NULLABLE value);
+  // uint64 definition = 2;
+  void clear_definition() ;
+  [[nodiscard]] ::uint64_t definition() const;
+  void set_definition(::uint64_t value);
+  // uint32 entity = 1;
+  void clear_entity() ;
+  [[nodiscard]] ::uint32_t entity() const;
+  void set_entity(::uint32_t value);
+  // uint32 owner = 5;
+  void clear_owner() ;
+  [[nodiscard]] ::uint32_t owner() const;
+  void set_owner(::uint32_t value);
+  // uint32 team = 6;
+  void clear_team() ;
+  [[nodiscard]] ::uint32_t team() const;
+  void set_team(::uint32_t value);
+  // optional uint32 parent = 7;
+  [[nodiscard]] bool has_parent() const;
+  void clear_parent() ;
+  [[nodiscard]] ::uint32_t parent() const;
+  void set_parent(::uint32_t value);
+  // optional float health = 8;
+  [[nodiscard]] bool has_health() const;
+  void clear_health() ;
+  [[nodiscard]] float health() const;
+  void set_health(float value);
+  // optional float max_health = 9;
+  [[nodiscard]] bool has_max_health() const;
+  void clear_max_health() ;
+  [[nodiscard]] float max_health() const;
+  void set_max_health(float value);
+  // float x = 10;
+  void clear_x() ;
+  [[nodiscard]] float x() const;
+  void set_x(float value);
+  // float y = 11;
+  void clear_y() ;
+  [[nodiscard]] float y() const;
+  void set_y(float value);
+  // float z = 12;
+  void clear_z() ;
+  [[nodiscard]] float z() const;
+  void set_z(float value);
+  // @@protoc_insertion_point(class_scope:orpheus.debugger.v1.WorldEntity)
+ private:
+  class _Internal;
+  using ParseTableT_ =
+      ::google::protobuf::internal::TcParseTable<4, 12,
+                          0, 56,
+                          2>;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  friend ::google::protobuf::internal::PrivateAccess;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+
+  // string name = 3;
+  const ::std::string& _internal_name() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_name(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_name();
+  // string kind = 4;
+  const ::std::string& _internal_kind() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_kind(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_kind();
+  // uint64 definition = 2;
+  ::uint64_t _internal_definition() const;
+  void _internal_set_definition(::uint64_t value);
+  // uint32 entity = 1;
+  ::uint32_t _internal_entity() const;
+  void _internal_set_entity(::uint32_t value);
+  // uint32 owner = 5;
+  ::uint32_t _internal_owner() const;
+  void _internal_set_owner(::uint32_t value);
+  // uint32 team = 6;
+  ::uint32_t _internal_team() const;
+  void _internal_set_team(::uint32_t value);
+  // optional uint32 parent = 7;
+  ::uint32_t _internal_parent() const;
+  void _internal_set_parent(::uint32_t value);
+  // optional float health = 8;
+  float _internal_health() const;
+  void _internal_set_health(float value);
+  // optional float max_health = 9;
+  float _internal_max_health() const;
+  void _internal_set_max_health(float value);
+  // float x = 10;
+  float _internal_x() const;
+  void _internal_set_x(float value);
+  // float y = 11;
+  float _internal_y() const;
+  void _internal_set_y(float value);
+  // float z = 12;
+  float _internal_z() const;
+  void _internal_set_z(float value);
+
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::InternalVisibility visibility,
+                                    ::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const WorldEntity& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::internal::ArenaStringPtr name_;
+    ::google::protobuf::internal::ArenaStringPtr kind_;
+    ::uint64_t definition_;
+    ::uint32_t entity_;
+    ::uint32_t owner_;
+    ::uint32_t team_;
+    ::uint32_t parent_;
+    float health_;
+    float max_health_;
+    float x_;
+    float y_;
+    float z_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_remote_5fdebugger_2eproto;
+};
 // -------------------------------------------------------------------
 
 class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED Unsubscribe final : public ::google::protobuf::MessageLite
@@ -187,7 +484,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED Unsubscribe final : public ::google
   [[nodiscard]] static const Unsubscribe& default_instance() {
     return *::google::protobuf::internal::MessageGlobalsBase::ToDefaultInstance<Unsubscribe>(&Unsubscribe_globals_);
   }
-  static constexpr int kIndexInFileMessages = 18;
+  static constexpr int kIndexInFileMessages = 19;
   friend void swap(Unsubscribe& a, Unsubscribe& b) { a.Swap(&b); }
   void Swap(Unsubscribe* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -357,7 +654,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED SubscribePlayerScript final : publi
   [[nodiscard]] static const SubscribePlayerScript& default_instance() {
     return *::google::protobuf::internal::MessageGlobalsBase::ToDefaultInstance<SubscribePlayerScript>(&SubscribePlayerScript_globals_);
   }
-  static constexpr int kIndexInFileMessages = 19;
+  static constexpr int kIndexInFileMessages = 20;
   friend void swap(SubscribePlayerScript& a, SubscribePlayerScript& b) { a.Swap(&b); }
   void Swap(SubscribePlayerScript* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -553,7 +850,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED SubscribeMatches final : public ::g
   [[nodiscard]] static const SubscribeMatches& default_instance() {
     return *::google::protobuf::internal::MessageGlobalsBase::ToDefaultInstance<SubscribeMatches>(&SubscribeMatches_globals_);
   }
-  static constexpr int kIndexInFileMessages = 16;
+  static constexpr int kIndexInFileMessages = 17;
   friend void swap(SubscribeMatches& a, SubscribeMatches& b) { a.Swap(&b); }
   void Swap(SubscribeMatches* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -723,7 +1020,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED SubscribeMatch final : public ::goo
   [[nodiscard]] static const SubscribeMatch& default_instance() {
     return *::google::protobuf::internal::MessageGlobalsBase::ToDefaultInstance<SubscribeMatch>(&SubscribeMatch_globals_);
   }
-  static constexpr int kIndexInFileMessages = 17;
+  static constexpr int kIndexInFileMessages = 18;
   friend void swap(SubscribeMatch& a, SubscribeMatch& b) { a.Swap(&b); }
   void Swap(SubscribeMatch* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -812,6 +1109,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED SubscribeMatch final : public ::goo
   // accessors -------------------------------------------------------
   enum : int {
     kIdFieldNumber = 1,
+    kEntitiesOnlyFieldNumber = 2,
   };
   // string id = 1;
   void clear_id() ;
@@ -821,11 +1119,15 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED SubscribeMatch final : public ::goo
   ::std::string* PROTOBUF_NONNULL mutable_id();
   [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_id();
   void set_allocated_id(::std::string* PROTOBUF_NULLABLE value);
+  // bool entities_only = 2;
+  void clear_entities_only() ;
+  [[nodiscard]] bool entities_only() const;
+  void set_entities_only(bool value);
   // @@protoc_insertion_point(class_scope:orpheus.debugger.v1.SubscribeMatch)
  private:
   class _Internal;
   using ParseTableT_ =
-      ::google::protobuf::internal::TcParseTable<0, 1,
+      ::google::protobuf::internal::TcParseTable<1, 2,
                           0, 45,
                           2>;
 
@@ -841,6 +1143,9 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED SubscribeMatch final : public ::goo
   const ::std::string& _internal_id() const;
   PROTOBUF_ALWAYS_INLINE void _internal_set_id(const ::std::string& value);
   ::std::string* PROTOBUF_NONNULL _internal_mutable_id();
+  // bool entities_only = 2;
+  bool _internal_entities_only() const;
+  void _internal_set_entities_only(bool value);
 
   struct Impl_ {
     inline explicit constexpr Impl_(::google::protobuf::internal::InternalVisibility visibility,
@@ -855,6 +1160,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED SubscribeMatch final : public ::goo
     ::google::protobuf::internal::HasBits<1> _has_bits_;
     ::google::protobuf::internal::CachedSize _cached_size_;
     ::google::protobuf::internal::ArenaStringPtr id_;
+    bool entities_only_;
     PROTOBUF_TSAN_DECLARE_MEMBER
   };
   union { Impl_ _impl_; };
@@ -910,7 +1216,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED SubscribeLobby final : public ::goo
   [[nodiscard]] static const SubscribeLobby& default_instance() {
     return *::google::protobuf::internal::MessageGlobalsBase::ToDefaultInstance<SubscribeLobby>(&SubscribeLobby_globals_);
   }
-  static constexpr int kIndexInFileMessages = 15;
+  static constexpr int kIndexInFileMessages = 16;
   friend void swap(SubscribeLobby& a, SubscribeLobby& b) { a.Swap(&b); }
   void Swap(SubscribeLobby* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1080,7 +1386,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED ScriptVariable final : public ::goo
   [[nodiscard]] static const ScriptVariable& default_instance() {
     return *::google::protobuf::internal::MessageGlobalsBase::ToDefaultInstance<ScriptVariable>(&ScriptVariable_globals_);
   }
-  static constexpr int kIndexInFileMessages = 23;
+  static constexpr int kIndexInFileMessages = 24;
   friend void swap(ScriptVariable& a, ScriptVariable& b) { a.Swap(&b); }
   void Swap(ScriptVariable* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1285,7 +1591,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED ScriptNodeObservation final : publi
   [[nodiscard]] static const ScriptNodeObservation& default_instance() {
     return *::google::protobuf::internal::MessageGlobalsBase::ToDefaultInstance<ScriptNodeObservation>(&ScriptNodeObservation_globals_);
   }
-  static constexpr int kIndexInFileMessages = 25;
+  static constexpr int kIndexInFileMessages = 26;
   friend void swap(ScriptNodeObservation& a, ScriptNodeObservation& b) { a.Swap(&b); }
   void Swap(ScriptNodeObservation* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1485,7 +1791,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED ScriptNodeExecution final : public 
   [[nodiscard]] static const ScriptNodeExecution& default_instance() {
     return *::google::protobuf::internal::MessageGlobalsBase::ToDefaultInstance<ScriptNodeExecution>(&ScriptNodeExecution_globals_);
   }
-  static constexpr int kIndexInFileMessages = 26;
+  static constexpr int kIndexInFileMessages = 27;
   friend void swap(ScriptNodeExecution& a, ScriptNodeExecution& b) { a.Swap(&b); }
   void Swap(ScriptNodeExecution* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3141,6 +3447,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED GetMatch final : public ::google::p
   // accessors -------------------------------------------------------
   enum : int {
     kIdFieldNumber = 1,
+    kEntitiesOnlyFieldNumber = 2,
   };
   // string id = 1;
   void clear_id() ;
@@ -3150,11 +3457,15 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED GetMatch final : public ::google::p
   ::std::string* PROTOBUF_NONNULL mutable_id();
   [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_id();
   void set_allocated_id(::std::string* PROTOBUF_NULLABLE value);
+  // bool entities_only = 2;
+  void clear_entities_only() ;
+  [[nodiscard]] bool entities_only() const;
+  void set_entities_only(bool value);
   // @@protoc_insertion_point(class_scope:orpheus.debugger.v1.GetMatch)
  private:
   class _Internal;
   using ParseTableT_ =
-      ::google::protobuf::internal::TcParseTable<0, 1,
+      ::google::protobuf::internal::TcParseTable<1, 2,
                           0, 39,
                           2>;
 
@@ -3170,6 +3481,9 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED GetMatch final : public ::google::p
   const ::std::string& _internal_id() const;
   PROTOBUF_ALWAYS_INLINE void _internal_set_id(const ::std::string& value);
   ::std::string* PROTOBUF_NONNULL _internal_mutable_id();
+  // bool entities_only = 2;
+  bool _internal_entities_only() const;
+  void _internal_set_entities_only(bool value);
 
   struct Impl_ {
     inline explicit constexpr Impl_(::google::protobuf::internal::InternalVisibility visibility,
@@ -3184,6 +3498,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED GetMatch final : public ::google::p
     ::google::protobuf::internal::HasBits<1> _has_bits_;
     ::google::protobuf::internal::CachedSize _cached_size_;
     ::google::protobuf::internal::ArenaStringPtr id_;
+    bool entities_only_;
     PROTOBUF_TSAN_DECLARE_MEMBER
   };
   union { Impl_ _impl_; };
@@ -3766,7 +4081,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED Actor final : public ::google::prot
   [[nodiscard]] static const Actor& default_instance() {
     return *::google::protobuf::internal::MessageGlobalsBase::ToDefaultInstance<Actor>(&Actor_globals_);
   }
-  static constexpr int kIndexInFileMessages = 20;
+  static constexpr int kIndexInFileMessages = 21;
   friend void swap(Actor& a, Actor& b) { a.Swap(&b); }
   void Swap(Actor* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4022,7 +4337,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED ActiveScriptState final : public ::
   [[nodiscard]] static const ActiveScriptState& default_instance() {
     return *::google::protobuf::internal::MessageGlobalsBase::ToDefaultInstance<ActiveScriptState>(&ActiveScriptState_globals_);
   }
-  static constexpr int kIndexInFileMessages = 24;
+  static constexpr int kIndexInFileMessages = 25;
   friend void swap(ActiveScriptState& a, ActiveScriptState& b) { a.Swap(&b); }
   void Swap(ActiveScriptState* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4236,7 +4551,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED ScriptInstance final : public ::goo
   [[nodiscard]] static const ScriptInstance& default_instance() {
     return *::google::protobuf::internal::MessageGlobalsBase::ToDefaultInstance<ScriptInstance>(&ScriptInstance_globals_);
   }
-  static constexpr int kIndexInFileMessages = 22;
+  static constexpr int kIndexInFileMessages = 23;
   friend void swap(ScriptInstance& a, ScriptInstance& b) { a.Swap(&b); }
   void Swap(ScriptInstance* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4784,9 +5099,11 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED MatchState final : public ::google:
   // accessors -------------------------------------------------------
   enum : int {
     kActorsFieldNumber = 3,
+    kEntitiesFieldNumber = 6,
     kIdFieldNumber = 1,
     kTickFieldNumber = 2,
     kTruncatedFieldNumber = 4,
+    kEntitiesOnlyFieldNumber = 5,
   };
   // repeated .orpheus.debugger.v1.Actor actors = 3;
   [[nodiscard]] int actors_size() const;
@@ -4798,6 +5115,16 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED MatchState final : public ::google:
   actors() const;
   [[nodiscard]] ::google::protobuf::RepeatedPtrField<::orpheus::debugger::v1::Actor>* PROTOBUF_NONNULL
   mutable_actors();
+  // repeated .orpheus.debugger.v1.WorldEntity entities = 6;
+  [[nodiscard]] int entities_size() const;
+  void clear_entities() ;
+  [[nodiscard]] const ::orpheus::debugger::v1::WorldEntity& entities(int index) const;
+  [[nodiscard]] ::orpheus::debugger::v1::WorldEntity* PROTOBUF_NONNULL mutable_entities(int index);
+  ::orpheus::debugger::v1::WorldEntity* PROTOBUF_NONNULL add_entities();
+  [[nodiscard]] const ::google::protobuf::RepeatedPtrField<::orpheus::debugger::v1::WorldEntity>&
+  entities() const;
+  [[nodiscard]] ::google::protobuf::RepeatedPtrField<::orpheus::debugger::v1::WorldEntity>* PROTOBUF_NONNULL
+  mutable_entities();
   // string id = 1;
   void clear_id() ;
   [[nodiscard]] const ::std::string& id() const;
@@ -4814,12 +5141,16 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED MatchState final : public ::google:
   void clear_truncated() ;
   [[nodiscard]] bool truncated() const;
   void set_truncated(bool value);
+  // bool entities_only = 5;
+  void clear_entities_only() ;
+  [[nodiscard]] bool entities_only() const;
+  void set_entities_only(bool value);
   // @@protoc_insertion_point(class_scope:orpheus.debugger.v1.MatchState)
  private:
   class _Internal;
   using ParseTableT_ =
-      ::google::protobuf::internal::TcParseTable<2, 4,
-                          1, 41,
+      ::google::protobuf::internal::TcParseTable<3, 6,
+                          2, 41,
                           2>;
 
   friend class ::google::protobuf::MessageLite;
@@ -4834,6 +5165,10 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED MatchState final : public ::google:
   int _internal_actors_size() const;
   const ::google::protobuf::RepeatedPtrField<::orpheus::debugger::v1::Actor>& _internal_actors() const;
   ::google::protobuf::RepeatedPtrField<::orpheus::debugger::v1::Actor>* PROTOBUF_NONNULL _internal_mutable_actors();
+  // repeated .orpheus.debugger.v1.WorldEntity entities = 6;
+  int _internal_entities_size() const;
+  const ::google::protobuf::RepeatedPtrField<::orpheus::debugger::v1::WorldEntity>& _internal_entities() const;
+  ::google::protobuf::RepeatedPtrField<::orpheus::debugger::v1::WorldEntity>* PROTOBUF_NONNULL _internal_mutable_entities();
   // string id = 1;
   const ::std::string& _internal_id() const;
   PROTOBUF_ALWAYS_INLINE void _internal_set_id(const ::std::string& value);
@@ -4844,6 +5179,9 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED MatchState final : public ::google:
   // bool truncated = 4;
   bool _internal_truncated() const;
   void _internal_set_truncated(bool value);
+  // bool entities_only = 5;
+  bool _internal_entities_only() const;
+  void _internal_set_entities_only(bool value);
 
   struct Impl_ {
     inline explicit constexpr Impl_(::google::protobuf::internal::InternalVisibility visibility,
@@ -4858,9 +5196,11 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED MatchState final : public ::google:
     ::google::protobuf::internal::HasBits<1> _has_bits_;
     ::google::protobuf::internal::CachedSize _cached_size_;
     ::google::protobuf::RepeatedPtrField< ::orpheus::debugger::v1::Actor > actors_;
+    ::google::protobuf::RepeatedPtrField< ::orpheus::debugger::v1::WorldEntity > entities_;
     ::google::protobuf::internal::ArenaStringPtr id_;
     ::uint32_t tick_;
     bool truncated_;
+    bool entities_only_;
     PROTOBUF_TSAN_DECLARE_MEMBER
   };
   union { Impl_ _impl_; };
@@ -5114,7 +5454,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED PlayerScriptState final : public ::
   [[nodiscard]] static const PlayerScriptState& default_instance() {
     return *::google::protobuf::internal::MessageGlobalsBase::ToDefaultInstance<PlayerScriptState>(&PlayerScriptState_globals_);
   }
-  static constexpr int kIndexInFileMessages = 21;
+  static constexpr int kIndexInFileMessages = 22;
   friend void swap(PlayerScriptState& a, PlayerScriptState& b) { a.Swap(&b); }
   void Swap(PlayerScriptState* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -7638,6 +7978,30 @@ inline void GetMatch::set_allocated_id(::std::string* PROTOBUF_NULLABLE value) {
   // @@protoc_insertion_point(field_set_allocated:orpheus.debugger.v1.GetMatch.id)
 }
 
+// bool entities_only = 2;
+inline void GetMatch::clear_entities_only() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.entities_only_ = false;
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+}
+inline bool GetMatch::entities_only() const {
+  // @@protoc_insertion_point(field_get:orpheus.debugger.v1.GetMatch.entities_only)
+  return _internal_entities_only();
+}
+inline void GetMatch::set_entities_only(bool value) {
+  _internal_set_entities_only(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_set:orpheus.debugger.v1.GetMatch.entities_only)
+}
+inline bool GetMatch::_internal_entities_only() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.entities_only_;
+}
+inline void GetMatch::_internal_set_entities_only(bool value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.entities_only_ = value;
+}
+
 // -------------------------------------------------------------------
 
 // Disconnect
@@ -8308,7 +8672,7 @@ inline void Match::set_allocated_map(::std::string* PROTOBUF_NULLABLE value) {
 inline void MatchState::clear_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.id_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
 }
 inline const ::std::string& MatchState::id() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -8318,13 +8682,13 @@ inline const ::std::string& MatchState::id() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void MatchState::set_id(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
   _impl_.id_.Set(static_cast<Arg_&&>(arg), args..., *this);
   // @@protoc_insertion_point(field_set:orpheus.debugger.v1.MatchState.id)
 }
 inline ::std::string* PROTOBUF_NONNULL MatchState::mutable_id()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
   ::std::string* _s = _internal_mutable_id();
   // @@protoc_insertion_point(field_mutable:orpheus.debugger.v1.MatchState.id)
   return _s;
@@ -8344,10 +8708,10 @@ inline ::std::string* PROTOBUF_NONNULL MatchState::_internal_mutable_id() {
 inline ::std::string* PROTOBUF_NULLABLE MatchState::release_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:orpheus.debugger.v1.MatchState.id)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000002U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000004U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
   auto* released = _impl_.id_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.id_.Set("", *this);
@@ -8357,9 +8721,9 @@ inline ::std::string* PROTOBUF_NULLABLE MatchState::release_id() {
 inline void MatchState::set_allocated_id(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+    SetHasBit(_impl_._has_bits_[0], 0x00000004U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+    ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
   }
   _impl_.id_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.id_.IsDefault()) {
@@ -8372,7 +8736,7 @@ inline void MatchState::set_allocated_id(::std::string* PROTOBUF_NULLABLE value)
 inline void MatchState::clear_tick() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tick_ = 0u;
-  ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
 }
 inline ::uint32_t MatchState::tick() const {
   // @@protoc_insertion_point(field_get:orpheus.debugger.v1.MatchState.tick)
@@ -8380,7 +8744,7 @@ inline ::uint32_t MatchState::tick() const {
 }
 inline void MatchState::set_tick(::uint32_t value) {
   _internal_set_tick(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
   // @@protoc_insertion_point(field_set:orpheus.debugger.v1.MatchState.tick)
 }
 inline ::uint32_t MatchState::_internal_tick() const {
@@ -8451,7 +8815,7 @@ MatchState::_internal_mutable_actors() {
 inline void MatchState::clear_truncated() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.truncated_ = false;
-  ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000010U);
 }
 inline bool MatchState::truncated() const {
   // @@protoc_insertion_point(field_get:orpheus.debugger.v1.MatchState.truncated)
@@ -8459,7 +8823,7 @@ inline bool MatchState::truncated() const {
 }
 inline void MatchState::set_truncated(bool value) {
   _internal_set_truncated(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
   // @@protoc_insertion_point(field_set:orpheus.debugger.v1.MatchState.truncated)
 }
 inline bool MatchState::_internal_truncated() const {
@@ -8469,6 +8833,469 @@ inline bool MatchState::_internal_truncated() const {
 inline void MatchState::_internal_set_truncated(bool value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.truncated_ = value;
+}
+
+// bool entities_only = 5;
+inline void MatchState::clear_entities_only() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.entities_only_ = false;
+  ClearHasBit(_impl_._has_bits_[0], 0x00000020U);
+}
+inline bool MatchState::entities_only() const {
+  // @@protoc_insertion_point(field_get:orpheus.debugger.v1.MatchState.entities_only)
+  return _internal_entities_only();
+}
+inline void MatchState::set_entities_only(bool value) {
+  _internal_set_entities_only(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000020U);
+  // @@protoc_insertion_point(field_set:orpheus.debugger.v1.MatchState.entities_only)
+}
+inline bool MatchState::_internal_entities_only() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.entities_only_;
+}
+inline void MatchState::_internal_set_entities_only(bool value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.entities_only_ = value;
+}
+
+// repeated .orpheus.debugger.v1.WorldEntity entities = 6;
+inline int MatchState::_internal_entities_size() const {
+  return static_cast<int>(_internal_entities().size());
+}
+inline int MatchState::entities_size() const {
+  return _internal_entities_size();
+}
+inline void MatchState::clear_entities() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.entities_.Clear();
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+}
+inline const ::orpheus::debugger::v1::WorldEntity& MatchState::entities(int index) const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:orpheus.debugger.v1.MatchState.entities)
+  return _internal_entities().Get(index);
+}
+inline ::orpheus::debugger::v1::WorldEntity* PROTOBUF_NONNULL MatchState::mutable_entities(int index)
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_mutable:orpheus.debugger.v1.MatchState.entities)
+  return _internal_mutable_entities()->Mutable(index);
+}
+inline ::orpheus::debugger::v1::WorldEntity* PROTOBUF_NONNULL MatchState::add_entities()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::orpheus::debugger::v1::WorldEntity* _add =
+      _internal_mutable_entities()->InternalAddWithArena(
+          ::google::protobuf::MessageLite::internal_visibility(), GetArena());
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_add:orpheus.debugger.v1.MatchState.entities)
+  return _add;
+}
+inline const ::google::protobuf::RepeatedPtrField<::orpheus::debugger::v1::WorldEntity>& MatchState::entities() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_list:orpheus.debugger.v1.MatchState.entities)
+  return _internal_entities();
+}
+inline ::google::protobuf::RepeatedPtrField<::orpheus::debugger::v1::WorldEntity>* PROTOBUF_NONNULL
+MatchState::mutable_entities() ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_mutable_list:orpheus.debugger.v1.MatchState.entities)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _internal_mutable_entities();
+}
+inline const ::google::protobuf::RepeatedPtrField<::orpheus::debugger::v1::WorldEntity>&
+MatchState::_internal_entities() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.entities_;
+}
+inline ::google::protobuf::RepeatedPtrField<::orpheus::debugger::v1::WorldEntity>* PROTOBUF_NONNULL
+MatchState::_internal_mutable_entities() {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return &_impl_.entities_;
+}
+
+// -------------------------------------------------------------------
+
+// WorldEntity
+
+// uint32 entity = 1;
+inline void WorldEntity::clear_entity() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.entity_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
+}
+inline ::uint32_t WorldEntity::entity() const {
+  // @@protoc_insertion_point(field_get:orpheus.debugger.v1.WorldEntity.entity)
+  return _internal_entity();
+}
+inline void WorldEntity::set_entity(::uint32_t value) {
+  _internal_set_entity(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  // @@protoc_insertion_point(field_set:orpheus.debugger.v1.WorldEntity.entity)
+}
+inline ::uint32_t WorldEntity::_internal_entity() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.entity_;
+}
+inline void WorldEntity::_internal_set_entity(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.entity_ = value;
+}
+
+// uint64 definition = 2;
+inline void WorldEntity::clear_definition() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.definition_ = ::uint64_t{0u};
+  ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
+}
+inline ::uint64_t WorldEntity::definition() const {
+  // @@protoc_insertion_point(field_get:orpheus.debugger.v1.WorldEntity.definition)
+  return _internal_definition();
+}
+inline void WorldEntity::set_definition(::uint64_t value) {
+  _internal_set_definition(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  // @@protoc_insertion_point(field_set:orpheus.debugger.v1.WorldEntity.definition)
+}
+inline ::uint64_t WorldEntity::_internal_definition() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.definition_;
+}
+inline void WorldEntity::_internal_set_definition(::uint64_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.definition_ = value;
+}
+
+// string name = 3;
+inline void WorldEntity::clear_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.name_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+}
+inline const ::std::string& WorldEntity::name() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:orpheus.debugger.v1.WorldEntity.name)
+  return _internal_name();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void WorldEntity::set_name(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  _impl_.name_.Set(static_cast<Arg_&&>(arg), args..., *this);
+  // @@protoc_insertion_point(field_set:orpheus.debugger.v1.WorldEntity.name)
+}
+inline ::std::string* PROTOBUF_NONNULL WorldEntity::mutable_name()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::std::string* _s = _internal_mutable_name();
+  // @@protoc_insertion_point(field_mutable:orpheus.debugger.v1.WorldEntity.name)
+  return _s;
+}
+inline const ::std::string& WorldEntity::_internal_name() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.name_.Get();
+}
+inline void WorldEntity::_internal_set_name(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.name_.Set(value, *this);
+}
+inline ::std::string* PROTOBUF_NONNULL WorldEntity::_internal_mutable_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.name_.Mutable( *this);
+}
+inline ::std::string* PROTOBUF_NULLABLE WorldEntity::release_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:orpheus.debugger.v1.WorldEntity.name)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000001U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  auto* released = _impl_.name_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.name_.Set("", *this);
+  }
+  return released;
+}
+inline void WorldEntity::set_allocated_name(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  _impl_.name_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.name_.IsDefault()) {
+    _impl_.name_.Set("", *this);
+  }
+  // @@protoc_insertion_point(field_set_allocated:orpheus.debugger.v1.WorldEntity.name)
+}
+
+// string kind = 4;
+inline void WorldEntity::clear_kind() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.kind_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+}
+inline const ::std::string& WorldEntity::kind() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:orpheus.debugger.v1.WorldEntity.kind)
+  return _internal_kind();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void WorldEntity::set_kind(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  _impl_.kind_.Set(static_cast<Arg_&&>(arg), args..., *this);
+  // @@protoc_insertion_point(field_set:orpheus.debugger.v1.WorldEntity.kind)
+}
+inline ::std::string* PROTOBUF_NONNULL WorldEntity::mutable_kind()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::std::string* _s = _internal_mutable_kind();
+  // @@protoc_insertion_point(field_mutable:orpheus.debugger.v1.WorldEntity.kind)
+  return _s;
+}
+inline const ::std::string& WorldEntity::_internal_kind() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.kind_.Get();
+}
+inline void WorldEntity::_internal_set_kind(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.kind_.Set(value, *this);
+}
+inline ::std::string* PROTOBUF_NONNULL WorldEntity::_internal_mutable_kind() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.kind_.Mutable( *this);
+}
+inline ::std::string* PROTOBUF_NULLABLE WorldEntity::release_kind() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:orpheus.debugger.v1.WorldEntity.kind)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000002U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  auto* released = _impl_.kind_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.kind_.Set("", *this);
+  }
+  return released;
+}
+inline void WorldEntity::set_allocated_kind(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+  _impl_.kind_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.kind_.IsDefault()) {
+    _impl_.kind_.Set("", *this);
+  }
+  // @@protoc_insertion_point(field_set_allocated:orpheus.debugger.v1.WorldEntity.kind)
+}
+
+// uint32 owner = 5;
+inline void WorldEntity::clear_owner() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.owner_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0], 0x00000010U);
+}
+inline ::uint32_t WorldEntity::owner() const {
+  // @@protoc_insertion_point(field_get:orpheus.debugger.v1.WorldEntity.owner)
+  return _internal_owner();
+}
+inline void WorldEntity::set_owner(::uint32_t value) {
+  _internal_set_owner(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
+  // @@protoc_insertion_point(field_set:orpheus.debugger.v1.WorldEntity.owner)
+}
+inline ::uint32_t WorldEntity::_internal_owner() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.owner_;
+}
+inline void WorldEntity::_internal_set_owner(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.owner_ = value;
+}
+
+// uint32 team = 6;
+inline void WorldEntity::clear_team() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.team_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0], 0x00000020U);
+}
+inline ::uint32_t WorldEntity::team() const {
+  // @@protoc_insertion_point(field_get:orpheus.debugger.v1.WorldEntity.team)
+  return _internal_team();
+}
+inline void WorldEntity::set_team(::uint32_t value) {
+  _internal_set_team(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000020U);
+  // @@protoc_insertion_point(field_set:orpheus.debugger.v1.WorldEntity.team)
+}
+inline ::uint32_t WorldEntity::_internal_team() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.team_;
+}
+inline void WorldEntity::_internal_set_team(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.team_ = value;
+}
+
+// optional uint32 parent = 7;
+inline bool WorldEntity::has_parent() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000040U);
+  return value;
+}
+inline void WorldEntity::clear_parent() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.parent_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0], 0x00000040U);
+}
+inline ::uint32_t WorldEntity::parent() const {
+  // @@protoc_insertion_point(field_get:orpheus.debugger.v1.WorldEntity.parent)
+  return _internal_parent();
+}
+inline void WorldEntity::set_parent(::uint32_t value) {
+  _internal_set_parent(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000040U);
+  // @@protoc_insertion_point(field_set:orpheus.debugger.v1.WorldEntity.parent)
+}
+inline ::uint32_t WorldEntity::_internal_parent() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.parent_;
+}
+inline void WorldEntity::_internal_set_parent(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.parent_ = value;
+}
+
+// optional float health = 8;
+inline bool WorldEntity::has_health() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000080U);
+  return value;
+}
+inline void WorldEntity::clear_health() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.health_ = 0.f;
+  ClearHasBit(_impl_._has_bits_[0], 0x00000080U);
+}
+inline float WorldEntity::health() const {
+  // @@protoc_insertion_point(field_get:orpheus.debugger.v1.WorldEntity.health)
+  return _internal_health();
+}
+inline void WorldEntity::set_health(float value) {
+  _internal_set_health(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000080U);
+  // @@protoc_insertion_point(field_set:orpheus.debugger.v1.WorldEntity.health)
+}
+inline float WorldEntity::_internal_health() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.health_;
+}
+inline void WorldEntity::_internal_set_health(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.health_ = value;
+}
+
+// optional float max_health = 9;
+inline bool WorldEntity::has_max_health() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000100U);
+  return value;
+}
+inline void WorldEntity::clear_max_health() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.max_health_ = 0.f;
+  ClearHasBit(_impl_._has_bits_[0], 0x00000100U);
+}
+inline float WorldEntity::max_health() const {
+  // @@protoc_insertion_point(field_get:orpheus.debugger.v1.WorldEntity.max_health)
+  return _internal_max_health();
+}
+inline void WorldEntity::set_max_health(float value) {
+  _internal_set_max_health(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000100U);
+  // @@protoc_insertion_point(field_set:orpheus.debugger.v1.WorldEntity.max_health)
+}
+inline float WorldEntity::_internal_max_health() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.max_health_;
+}
+inline void WorldEntity::_internal_set_max_health(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.max_health_ = value;
+}
+
+// float x = 10;
+inline void WorldEntity::clear_x() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.x_ = 0.f;
+  ClearHasBit(_impl_._has_bits_[0], 0x00000200U);
+}
+inline float WorldEntity::x() const {
+  // @@protoc_insertion_point(field_get:orpheus.debugger.v1.WorldEntity.x)
+  return _internal_x();
+}
+inline void WorldEntity::set_x(float value) {
+  _internal_set_x(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000200U);
+  // @@protoc_insertion_point(field_set:orpheus.debugger.v1.WorldEntity.x)
+}
+inline float WorldEntity::_internal_x() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.x_;
+}
+inline void WorldEntity::_internal_set_x(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.x_ = value;
+}
+
+// float y = 11;
+inline void WorldEntity::clear_y() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.y_ = 0.f;
+  ClearHasBit(_impl_._has_bits_[0], 0x00000400U);
+}
+inline float WorldEntity::y() const {
+  // @@protoc_insertion_point(field_get:orpheus.debugger.v1.WorldEntity.y)
+  return _internal_y();
+}
+inline void WorldEntity::set_y(float value) {
+  _internal_set_y(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000400U);
+  // @@protoc_insertion_point(field_set:orpheus.debugger.v1.WorldEntity.y)
+}
+inline float WorldEntity::_internal_y() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.y_;
+}
+inline void WorldEntity::_internal_set_y(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.y_ = value;
+}
+
+// float z = 12;
+inline void WorldEntity::clear_z() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.z_ = 0.f;
+  ClearHasBit(_impl_._has_bits_[0], 0x00000800U);
+}
+inline float WorldEntity::z() const {
+  // @@protoc_insertion_point(field_get:orpheus.debugger.v1.WorldEntity.z)
+  return _internal_z();
+}
+inline void WorldEntity::set_z(float value) {
+  _internal_set_z(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000800U);
+  // @@protoc_insertion_point(field_set:orpheus.debugger.v1.WorldEntity.z)
+}
+inline float WorldEntity::_internal_z() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.z_;
+}
+inline void WorldEntity::_internal_set_z(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.z_ = value;
 }
 
 // -------------------------------------------------------------------
@@ -8545,6 +9372,30 @@ inline void SubscribeMatch::set_allocated_id(::std::string* PROTOBUF_NULLABLE va
     _impl_.id_.Set("", *this);
   }
   // @@protoc_insertion_point(field_set_allocated:orpheus.debugger.v1.SubscribeMatch.id)
+}
+
+// bool entities_only = 2;
+inline void SubscribeMatch::clear_entities_only() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.entities_only_ = false;
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+}
+inline bool SubscribeMatch::entities_only() const {
+  // @@protoc_insertion_point(field_get:orpheus.debugger.v1.SubscribeMatch.entities_only)
+  return _internal_entities_only();
+}
+inline void SubscribeMatch::set_entities_only(bool value) {
+  _internal_set_entities_only(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_set:orpheus.debugger.v1.SubscribeMatch.entities_only)
+}
+inline bool SubscribeMatch::_internal_entities_only() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.entities_only_;
+}
+inline void SubscribeMatch::_internal_set_entities_only(bool value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.entities_only_ = value;
 }
 
 // -------------------------------------------------------------------

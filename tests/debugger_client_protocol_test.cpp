@@ -64,10 +64,11 @@ proto::Frame expect_request(SOCKET socket, proto::Frame::BodyCase body) {
   }
   return request;
 }
-bool wait_for(debug_client::Client &client, const std::function<bool()> &ready) {
+bool wait_for(debug_client::Client &client, const std::function<bool()> &ready,
+              debug_client::Client::MatchObserver onMatch = nullptr) {
   const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(3);
   while(std::chrono::steady_clock::now() < until) {
-    client.Pump(); if(ready()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    client.Pump(onMatch); if(ready()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(2));
   }
   return false;
 }
@@ -87,6 +88,13 @@ int main(int argc, char **argv) {
       assert(ok && client.detail()->id == client.matches()[0].id);
       bool foundBot = false; for(const auto &a : client.detail()->actors) foundBot |= !a.isPlayer && a.health.has_value();
       assert(foundBot);
+      assert(client.supports_entities());
+      assert(client.SubscribeMatch(client.detail()->id, true));
+      assert(wait_for(client, [&] { return client.detail() && client.detail()->entitiesOnly; }));
+      assert(client.detail()->actors.empty() && client.detail()->entities.size() == 1);
+      const auto &pet = client.detail()->entities.front();
+      assert(pet.owner == 701 && pet.definition == 4294967312ULL && pet.z == -4.5f);
+      assert(client.RequestMatchSample());
       ok = client.SubscribeMatch(client.matches()[1].id) && wait_for(client, [&] { return client.detail() && client.detail()->id == client.matches()[1].id; });
       assert(ok); for(const auto &a : client.detail()->actors) assert(a.isPlayer);
       ok = client.SubscribePlayerScript(client.matches()[1].id, 0) &&
@@ -118,6 +126,7 @@ int main(int argc, char **argv) {
     try {
     proto::Frame frame; frame.mutable_hello()->set_protocol(2); frame.mutable_hello()->set_build("1.74.0.0.104319");
     frame.mutable_hello()->add_capabilities("match_detail");
+    frame.mutable_hello()->add_capabilities("match_entities");
     frame.mutable_hello()->add_capabilities("player_script"); write_frame(peer, frame);
     assert(expect_request(peer, proto::Frame::kSubscribeMatches).has_subscribe_matches());
     auto *match = frame.mutable_matches_state()->add_matches(); match->set_id(id); match->set_name("Test match");
@@ -129,6 +138,20 @@ int main(int argc, char **argv) {
     detail->add_actors()->set_alive(true); write_frame(peer, frame);
     std::this_thread::sleep_for(std::chrono::milliseconds(25));
     detail->set_tick(982); detail->mutable_actors(0)->set_health(123); write_frame(peer, frame);
+    assert(expect_request(peer, proto::Frame::kGetMatch).get_match().id() == id);
+    detail->set_tick(983); write_frame(peer, frame);
+    detail->set_tick(987); write_frame(peer, frame);
+    assert(expect_request(peer, proto::Frame::kSubscribeMatch).subscribe_match().entities_only());
+    write_frame(peer, frame); // late actor page from the same match
+    detail->clear_actors(); detail->set_entities_only(true); detail->set_tick(988);
+    auto *wall = detail->add_entities(); wall->set_entity(42); wall->set_kind("Wall pillar");
+    wall->set_parent(50); wall->set_health(0); wall->set_max_health(400); write_frame(peer, frame);
+    assert(expect_request(peer, proto::Frame::kGetMatch).get_match().entities_only());
+    detail->clear_entities(); detail->set_tick(989); write_frame(peer, frame);
+    assert(!expect_request(peer, proto::Frame::kSubscribeMatch).subscribe_match().entities_only());
+    detail->set_entities_only(false); detail->set_tick(990);
+    actor = detail->add_actors(); actor->set_entity(7); actor->set_is_player(true);
+    actor->set_team(2); actor->set_health(123); write_frame(peer, frame);
     auto script_request = expect_request(peer, proto::Frame::kSubscribePlayerScript);
     assert(script_request.subscribe_player_script().match_id() == id);
     assert(script_request.subscribe_player_script().entity() == 7);
@@ -170,11 +193,32 @@ int main(int argc, char **argv) {
   assert(client.SubscribeMatch(id));
   assert(wait_for(client, [&] { return client.detail() && client.detail()->tick == 981; }));
   assert(wait_for(client, [&] { return client.detail() && client.detail()->tick == 982; }));
+  assert(client.RequestMatchSample());
+  assert(!client.RequestMatchSample());
+  static std::vector<std::uint32_t> ticks;
+  assert(wait_for(client, [&] { return client.detail() && client.detail()->tick == 987; },
+                  [](const debug_client::MatchDetail &sample) { ticks.push_back(sample.tick); }));
+  assert((ticks == std::vector<std::uint32_t>{983, 987}));
+  assert(client.supports_entities() && client.SubscribeMatch(client.detail()->id, true));
+  ticks.clear();
+  assert(wait_for(client, [&] { return client.detail() && client.detail()->tick == 988; },
+                  [](const debug_client::MatchDetail &sample) { ticks.push_back(sample.tick); }));
+  assert(ticks.size() == 1 && client.detail()->entities.size() == 1 && client.detail()->actors.empty());
+  const auto &pillar = client.detail()->entities.front();
+  assert(pillar.entity == 42 && pillar.kind == "Wall pillar" && pillar.parent == 50);
+  assert(pillar.health == 0 && pillar.maxHealth == 400);
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  assert(client.RequestMatchSample());
+  assert(wait_for(client, [&] { return client.detail() && client.detail()->tick == 989; }));
+  assert(client.detail()->entities.empty());
+  assert(client.SubscribeMatch(id));
+  assert(wait_for(client, [&] { return client.detail() && client.detail()->tick == 990; }));
   const auto &actor = client.detail()->actors[0];
   assert(actor.entity == 7 && actor.isPlayer && actor.team == 2 && actor.health == 123);
   // Pass an ID stored inside detail_. SubscribePlayerScript clears detail_,
   // so this catches accidental use of a dangling reference during encoding.
   assert(client.SubscribePlayerScript(client.detail()->id, actor.entity));
+  assert(!client.RequestMatchSample());
   assert(wait_for(client, [&] { return client.player_script().has_value(); }));
   assert(client.player_script()->entity == 7 && client.player_script()->nowMs == 4210);
   assert(client.player_script()->instances.size() == 1 && client.player_script()->instances[0].graph == 0x1234);

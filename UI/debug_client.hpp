@@ -2,6 +2,7 @@
 
 #include "remote_debugger.pb.h"
 #include "UI/debug_snapshot.hpp"
+#include <chrono>
 #include <cstdint>
 #include <deque>
 #include <optional>
@@ -22,11 +23,21 @@ struct Actor {
   std::optional<float> health, maxHealth;
   float x = 0, y = 0, z = 0;
 };
+struct WorldEntity {
+  std::uint32_t entity = 0, owner = 0, team = 0;
+  std::uint64_t definition = 0;
+  std::string name, kind;
+  std::optional<std::uint32_t> parent;
+  std::optional<float> health, maxHealth;
+  float x = 0, y = 0, z = 0;
+};
 struct MatchDetail {
   std::string id;
   std::uint32_t tick = 0;
   bool truncated = false;
   std::vector<Actor> actors;
+  bool entitiesOnly = false;
+  std::vector<WorldEntity> entities;
 };
 class Client
 {
@@ -39,9 +50,12 @@ public:
   void Disconnect();
   bool SubscribeLobby();
   bool SubscribeMatches();
-  bool SubscribeMatch(std::string id);
+  bool SubscribeMatch(std::string id, bool entitiesOnly = false);
+  bool supports_entities() const { return supportsEntities_; }
   bool SubscribePlayerScript(std::string matchId, std::uint64_t entity);
-  void Pump();
+  using MatchObserver = void (*)(const MatchDetail &);
+  void Pump(MatchObserver onMatch = nullptr);
+  bool RequestMatchSample();
   bool connected() const { return connected_; }
   const std::string &status() const { return status_; }
   const std::string &build() const { return build_; }
@@ -60,7 +74,7 @@ private:
   static std::uintptr_t invalid_socket();
   bool SendFrame(const proto::Frame &frame);
   bool ReadAvailable();
-  void Apply(const proto::Frame &frame);
+  void Apply(const proto::Frame &frame, MatchObserver onMatch);
   void Fail(const char *message);
   std::uintptr_t socket_ = invalid_socket();
   bool connected_ = false;
@@ -73,6 +87,9 @@ private:
   std::vector<Match> matches_;
   bool matchesTruncated_ = false, supportsDetail_ = false, supportsScriptInspection_ = false;
   std::optional<MatchDetail> detail_;
+  bool supportsEntities_ = false, entitiesOnly_ = false;
+  bool samplePending_ = false;
+  std::chrono::steady_clock::time_point nextSample_{};
   std::optional<PlayerScript> playerScript_;
   std::uint64_t scriptRevision_ = 0;
   std::vector<char> receiveBuffer_;

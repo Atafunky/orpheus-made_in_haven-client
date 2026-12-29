@@ -63,7 +63,7 @@ void BuildGraph(ViewState &view, const statescript::Graph &graph, int &nextId)
     {
       node.Inputs.emplace_back(nextId++, sourcePin.label.c_str(), pin_type(sourcePin));
       Pin &pin = node.Inputs.back();
-      pin.Owner = &node;
+      pin.Owner = node.ID;
       pin.FieldName = sourcePin.field;
       pin.ValueClass = sourcePin.valueClass;
       pin.ValueText = sourcePin.valueText;
@@ -74,7 +74,7 @@ void BuildGraph(ViewState &view, const statescript::Graph &graph, int &nextId)
     {
       node.Outputs.emplace_back(nextId++, sourcePin.label.c_str(), pin_type(sourcePin));
       Pin &pin = node.Outputs.back();
-      pin.Owner = &node;
+      pin.Owner = node.ID;
       pin.Kind = PinKind::Output;
       pin.FieldName = sourcePin.field;
       pin.ValueClass = sourcePin.valueClass;

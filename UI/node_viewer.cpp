@@ -1,6 +1,7 @@
 #include "UI/node_viewer.hpp"
 #include "UI/graph_view_model.hpp"
 #include "UI/statescript_layout.hpp"
+#include "UI/statescript_annotations.hpp"
 #include "injector/ini_file.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -100,11 +101,15 @@ std::string DefaultStatescriptGraphPath()
 struct Viewer::Impl
 {
   statescript::GraphViewModel graphModel;
+  statescript_annotations::Store annotations;
   char nodeIdInput[32] = {};
   bool resetRequested = false;
   bool wrapExpressions = false;
   std::unordered_map<std::uint32_t, float> nodeHeat;
   std::uint64_t lastExecutionSequence = 0;
+  std::uint64_t inspectedEntity = 0;
+  std::uint32_t selectedInstanceId = 0;
+  bool hasSelectedInstance = false;
 
   std::unique_ptr<ed::EditorContext, decltype(&ed::DestroyEditor)> editor{nullptr, ed::DestroyEditor};
   statescript_view::ViewState view;
@@ -115,9 +120,22 @@ struct Viewer::Impl
   bool graphSelectionPending = false;
   std::uint32_t pendingGraphId = 0;
   std::vector<int> pendingObservedItems;
+  struct GraphHistoryEntry
+  {
+    std::uint32_t graphId = 0;
+    std::uint32_t selectedInstanceId = 0;
+    std::vector<int> observedItems;
+  };
+  std::vector<GraphHistoryEntry> graphHistory;
+  bool pendingBackNavigation = false;
+  std::uint32_t pendingSelectedInstanceId = 0;
+  bool pendingHasSelectedInstance = false;
   ed::NodeId contextNodeId = 0;
   ed::LinkId contextLinkId = 0;
   ed::PinId contextPinId = 0;
+  char nodeAnnotationInput[256] = {};
+  char variableAnnotationInput[256] = {};
+  statescript_annotations::VariableKey contextVariableKey{};
 
   Node *FindNode(ed::NodeId id);
   Link *FindLink(ed::LinkId id);
@@ -127,11 +145,19 @@ struct Viewer::Impl
   void DrawToolbar();
   void DrawVariableList(const char *label, const std::vector<debug_client::ScriptVariable> &variables,
                         bool truncated, const std::string &scopeKey,
-                        const std::unordered_set<std::string> *changedVariables);
-  void DrawVariableSidebar(const debug_client::PlayerScript *script,
-                           const std::unordered_set<std::string> *changedVariables,
-                           bool observationMode);
-  void QueueGraphSelection(std::uint32_t graphId, const debug_client::PlayerScript &script);
+                        const std::unordered_set<std::string> *changedVariables,
+                        std::uint32_t graphId, statescript_annotations::VariableScope scope,
+                        std::uint32_t instanceId);
+  void DrawEntityVariableColumn(const debug_client::PlayerScript *script,
+                                const std::unordered_set<std::string> *changedVariables,
+                                bool observationMode);
+  void DrawGraphNavigationColumn(const debug_client::PlayerScript *script);
+  void DrawGraphVariableOverlay(const debug_client::PlayerScript *script,
+                               const std::unordered_set<std::string> *changedVariables,
+                               const ImVec2 &editorTopLeft, const ImVec2 &editorSize);
+  void QueueGraphSelection(std::uint32_t graphId, const debug_client::PlayerScript &script,
+                           bool pushHistory = true);
+  void QueueBackNavigation();
   void DrawContextMenus();
   void DrawEditorContent(const debug_client::PlayerScript *script,
                          const std::unordered_set<std::string> *changedVariables);
@@ -253,12 +279,38 @@ void Viewer::Impl::DrawToolbar()
     wrapExpressions = !wrapExpressions;
   if(ImGui::IsItemHovered())
     ImGui::SetTooltip("Wrap long expression text in graph nodes");
+
+  const float backWidth = 88.0f;
+  ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - backWidth);
+  ImGui::BeginDisabled(graphHistory.empty());
+  if(ImGui::Button("\xE2\x86\x90 Back", ImVec2(backWidth, 0.0f)))
+    QueueBackNavigation();
+  ImGui::EndDisabled();
+  if(!graphHistory.empty() && ImGui::IsItemHovered())
+    ImGui::SetTooltip("Return to the previous graph");
+
+  if(!graphHistory.empty())
+  {
+    ImGui::TextDisabled("Path");
+    ImGui::SameLine();
+    for(const auto &entry : graphHistory)
+    {
+      ImGui::TextDisabled("0x%04X", entry.graphId);
+      ImGui::SameLine();
+      ImGui::TextDisabled("> ");
+      ImGui::SameLine();
+    }
+    if(const auto *graph = graphModel.current_graph())
+      ImGui::TextDisabled("0x%04X", static_cast<unsigned>(graph->index));
+  }
 }
 
 void Viewer::Impl::DrawVariableList(const char *label,
                                     const std::vector<debug_client::ScriptVariable> &variables,
                                     bool truncated, const std::string &scopeKey,
-                                    const std::unordered_set<std::string> *changedVariables)
+                                    const std::unordered_set<std::string> *changedVariables,
+                                    std::uint32_t graphId, statescript_annotations::VariableScope scope,
+                                    std::uint32_t instanceId)
 {
   ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.74f, 0.82f, 0.92f, 1.0f));
   ImGui::TextUnformatted(label);
@@ -277,7 +329,7 @@ void Viewer::Impl::DrawVariableList(const char *label,
                        ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
                        ImGuiTableFlags_SizingStretchProp))
   {
-    ImGui::TableSetupColumn("ID", ImGuiTableColumnFlags_WidthFixed, 112.0f);
+    ImGui::TableSetupColumn("Name / ID", ImGuiTableColumnFlags_WidthFixed, 150.0f);
     ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
     ImGui::TableSetupColumn("State", ImGuiTableColumnFlags_WidthFixed, 84.0f);
     for(const auto &variable : variables)
@@ -289,10 +341,43 @@ void Viewer::Impl::DrawVariableList(const char *label,
       if(changed)
         ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, IM_COL32(135, 86, 22, 105));
       ImGui::TableNextColumn();
-      ImGui::PushStyleColor(ImGuiCol_Text, changed ? ImVec4(1.0f, 0.78f, 0.26f, 1.0f)
-                                                   : ImVec4(0.55f, 0.72f, 0.91f, 1.0f));
-      ImGui::Text("0x%08X", variable.id);
-      ImGui::PopStyleColor();
+      const auto *annotation = annotations.VariableName({graphId, scope, instanceId, variable.id});
+      if(annotation)
+      {
+        ImGui::PushStyleColor(ImGuiCol_Text, changed ? ImVec4(1.0f, 0.78f, 0.26f, 1.0f)
+                                                     : ImVec4(0.84f, 0.89f, 0.96f, 1.0f));
+        ImGui::TextUnformatted(annotation->c_str());
+        ImGui::PopStyleColor();
+        ImGui::TextDisabled("0x%08X", variable.id);
+      }
+      else
+      {
+        ImGui::PushStyleColor(ImGuiCol_Text, changed ? ImVec4(1.0f, 0.78f, 0.26f, 1.0f)
+                                                     : ImVec4(0.55f, 0.72f, 0.91f, 1.0f));
+        ImGui::Text("0x%08X", variable.id);
+        ImGui::PopStyleColor();
+      }
+      if(ImGui::BeginPopupContextItem("##variable_annotation"))
+      {
+        contextVariableKey = {graphId, scope, instanceId, variable.id};
+        variableAnnotationInput[0] = '\0';
+        if(annotation) std::snprintf(variableAnnotationInput, sizeof(variableAnnotationInput), "%s", annotation->c_str());
+        ImGui::TextUnformatted("Variable annotation");
+        ImGui::SetNextItemWidth(220.0f);
+        ImGui::InputText("##variable_name", variableAnnotationInput, sizeof(variableAnnotationInput));
+        if(ImGui::Button("Save"))
+        {
+          annotations.SetVariableName(contextVariableKey, variableAnnotationInput);
+          ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if(ImGui::Button("Clear"))
+        {
+          annotations.SetVariableName(contextVariableKey, {});
+          ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+      }
       ImGui::TableNextColumn();
       ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x);
       ImGui::TextWrapped("%s", variable.value.empty() ? "<empty>" : variable.value.c_str());
@@ -310,7 +395,7 @@ void Viewer::Impl::DrawVariableList(const char *label,
   ImGui::PopStyleVar();
 }
 
-void Viewer::Impl::DrawVariableSidebar(
+void Viewer::Impl::DrawEntityVariableColumn(
     const debug_client::PlayerScript *script,
     const std::unordered_set<std::string> *changedVariables,
     bool observationMode)
@@ -334,51 +419,143 @@ void Viewer::Impl::DrawVariableSidebar(
   ImGui::EndChild();
   if(!observationMode)
     ImGui::PopStyleColor();
+
+  if(inspectedEntity != script->entity)
+  {
+    inspectedEntity = script->entity;
+    hasSelectedInstance = false;
+  }
+  const auto selected = std::find_if(script->instances.begin(), script->instances.end(),
+      [this](const auto &instance) { return instance.id == selectedInstanceId; });
+  if(!hasSelectedInstance || selected == script->instances.end())
+  {
+    hasSelectedInstance = !script->instances.empty();
+    if(hasSelectedInstance)
+      selectedInstanceId = script->instances.front().id;
+  }
+
   ImGui::Spacing();
-  DrawVariableList("Entity scope", script->variables, script->variablesTruncated,
-                   "entity", changedVariables);
+  ImGui::TextColored(ImVec4(0.42f, 0.78f, 1.0f, 1.0f), "ENTITY SCOPE");
+  const float entityScopeHeight = std::max(120.0f, ImGui::GetContentRegionAvail().y * 0.40f);
+  ImGui::BeginChild("##entity_scope_panel", ImVec2(0, entityScopeHeight), true);
+  DrawVariableList("Entity variables", script->variables, script->variablesTruncated,
+                   "entity", changedVariables,
+                   static_cast<std::uint32_t>(graphModel.current_graph() ? graphModel.current_graph()->index : 0),
+                   statescript_annotations::VariableScope::Entity, 0);
+  ImGui::EndChild();
+
+}
+
+void Viewer::Impl::DrawGraphNavigationColumn(const debug_client::PlayerScript *script)
+{
+  if(!script)
+  {
+    ImGui::TextDisabled("Inspect a player to browse graph instances.");
+    return;
+  }
+
+  ImGui::TextColored(ImVec4(0.42f, 0.78f, 1.0f, 1.0f), "GRAPH INSTANCES");
+  const float instanceListHeight = std::max(140.0f, ImGui::GetContentRegionAvail().y * 0.48f);
+  ImGui::BeginChild("##instance_list", ImVec2(0, instanceListHeight), true);
+  if(script->instances.empty())
+  {
+    ImGui::TextDisabled("No graph instances");
+  }
   for(const auto &instance : script->instances)
   {
     ImGui::PushID(static_cast<int>(instance.id));
-    ImGui::Spacing();
-    if(!observationMode)
-      ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.065f, 0.075f, 0.10f, 0.92f));
-    const ImGuiChildFlags cardFlags = observationMode
-        ? ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize
-        : ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize;
-    ImGui::BeginChild(("##instance_card_" + std::to_string(instance.id)).c_str(),
-                      ImVec2(0, 0), cardFlags);
-    char graphLabel[48]{};
-    std::snprintf(graphLabel, sizeof(graphLabel), "Graph 0x%04X", instance.graph);
-    if(ImGui::SmallButton(graphLabel))
-      QueueGraphSelection(instance.graph, *script);
-    if(ImGui::IsItemHovered()) ImGui::SetTooltip("Switch viewer to this graph");
+    char rowLabel[96]{};
+    std::snprintf(rowLabel, sizeof(rowLabel), "Graph 0x%04X  ·  instance %u",
+                  instance.graph, instance.id);
+    if(ImGui::Selectable(rowLabel, instance.id == selectedInstanceId,
+                         ImGuiSelectableFlags_SpanAllColumns))
+    {
+      selectedInstanceId = instance.id;
+      hasSelectedInstance = true;
+    }
     ImGui::SameLine();
-    ImGui::TextDisabled("instance %u", instance.id);
+    if(ImGui::SmallButton("Open##graph_instance"))
+    {
+      selectedInstanceId = instance.id;
+      hasSelectedInstance = true;
+      QueueGraphSelection(instance.graph, *script);
+    }
     if(instance.parentInstance)
     {
       ImGui::SameLine();
-      ImGui::TextDisabled("mounted from %u", *instance.parentInstance);
+      ImGui::TextDisabled("from %u", *instance.parentInstance);
     }
-    DrawVariableList("Instance scope", instance.variables, instance.variablesTruncated,
-                     "instance/" + std::to_string(instance.id), changedVariables);
-    ImGui::EndChild();
-    if(!observationMode)
-      ImGui::PopStyleColor();
     ImGui::PopID();
   }
+
+  ImGui::EndChild();
+  ImGui::Spacing();
+  ImGui::TextColored(ImVec4(0.42f, 0.78f, 1.0f, 1.0f), "SUBGRAPHS");
+  ImGui::BeginChild("##subgraph_list", ImVec2(0, 0), true);
+  bool foundChild = false;
+  for(const auto &instance : script->instances)
+  {
+    if(!instance.parentInstance || *instance.parentInstance != selectedInstanceId)
+      continue;
+    foundChild = true;
+    ImGui::PushID(static_cast<int>(instance.id));
+    char childLabel[96]{};
+    std::snprintf(childLabel, sizeof(childLabel), "Graph 0x%04X  ·  instance %u",
+                  instance.graph, instance.id);
+    if(ImGui::SmallButton(childLabel))
+    {
+      selectedInstanceId = instance.id;
+      hasSelectedInstance = true;
+      QueueGraphSelection(instance.graph, *script);
+    }
+    if(instance.parentState)
+    {
+      ImGui::SameLine();
+      ImGui::TextDisabled("state %u", *instance.parentState);
+    }
+    ImGui::PopID();
+  }
+  if(!foundChild)
+    ImGui::TextDisabled("No mounted child graphs");
+  ImGui::EndChild();
+
   if(script->instancesTruncated || script->observationsTruncated)
     ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.25f, 1.0f), "Snapshot is truncated.");
 }
 
 void Viewer::Impl::QueueGraphSelection(std::uint32_t graphId,
-                                       const debug_client::PlayerScript &script)
+                                       const debug_client::PlayerScript &script,
+                                       bool pushHistory)
 {
+  const auto *current = graphModel.current_graph();
+  if(pushHistory && current && static_cast<std::uint32_t>(current->index) != graphId)
+  {
+    GraphHistoryEntry entry;
+    entry.graphId = static_cast<std::uint32_t>(current->index);
+    entry.selectedInstanceId = selectedInstanceId;
+    entry.observedItems.assign(observedItems.begin(), observedItems.end());
+    graphHistory.push_back(std::move(entry));
+  }
   pendingGraphId = graphId;
   pendingObservedItems.clear();
   for(const auto &site : script.observations)
     if(site.graph == graphId)
       pendingObservedItems.push_back(static_cast<int>(site.node));
+  graphSelectionPending = true;
+  pendingBackNavigation = false;
+  pendingHasSelectedInstance = false;
+}
+
+void Viewer::Impl::QueueBackNavigation()
+{
+  if(graphHistory.empty())
+    return;
+  const GraphHistoryEntry &entry = graphHistory.back();
+  pendingGraphId = entry.graphId;
+  pendingObservedItems = entry.observedItems;
+  pendingSelectedInstanceId = entry.selectedInstanceId;
+  pendingHasSelectedInstance = true;
+  pendingBackNavigation = true;
   graphSelectionPending = true;
 }
 
@@ -403,6 +580,26 @@ void Viewer::Impl::DrawContextMenus()
 
       if(node->Type == NodeType::Statescript)
       {
+        const auto *existing = graphModel.current_graph() && node->SsItem >= 0
+            ? annotations.NodeName(static_cast<std::uint32_t>(graphModel.current_graph()->index),
+                                   static_cast<std::uint32_t>(node->SsItem)) : nullptr;
+        if(nodeAnnotationInput[0] == '\0' && existing)
+          std::snprintf(nodeAnnotationInput, sizeof(nodeAnnotationInput), "%s", existing->c_str());
+        ImGui::Separator();
+        ImGui::SetNextItemWidth(220.0f);
+        ImGui::InputText("Annotation", nodeAnnotationInput, sizeof(nodeAnnotationInput));
+        if(ImGui::Button("Save annotation") && graphModel.current_graph() && node->SsItem >= 0)
+        {
+          annotations.SetNodeName(static_cast<std::uint32_t>(graphModel.current_graph()->index),
+                                  static_cast<std::uint32_t>(node->SsItem), nodeAnnotationInput);
+        }
+        ImGui::SameLine();
+        if(ImGui::Button("Clear") && graphModel.current_graph() && node->SsItem >= 0)
+        {
+          annotations.SetNodeName(static_cast<std::uint32_t>(graphModel.current_graph()->index),
+                                  static_cast<std::uint32_t>(node->SsItem), {});
+          nodeAnnotationInput[0] = '\0';
+        }
         ImGui::Separator();
         ImGui::Text("Class: %s", node->SsClass.c_str());
         ImGui::Text("Item: #%d  uid: %d  rid: %d", node->SsItem, node->SsUid, node->SsRid);
@@ -433,7 +630,7 @@ void Viewer::Impl::DrawContextMenus()
     {
       ImGui::Text("ID: %p", pin->ID.AsPointer());
       if(pin->Owner)
-        ImGui::Text("Node: %p", pin->Owner->ID.AsPointer());
+        ImGui::Text("Node: %p", pin->Owner.AsPointer());
       else
         ImGui::Text("Node: %s", "<none>");
       if(!pin->FieldName.empty())
@@ -481,11 +678,12 @@ void Viewer::Impl::DrawEditorContent(
   ed::Begin("Node editor");
   {
     ImVec2 cursorTopLeft = ImGui::GetCursorScreenPos();
+    const ImVec2 editorSize = ImGui::GetContentRegionAvail();
 
     const auto *graph = graphModel.current_graph();
     statescript_view::DrawNodes(view, linkedPins, script,
                                 graph ? graph->index : -1, wrapExpressions, changedVariables,
-                                &nodeHeat, &lastExecutionSequence);
+                                &nodeHeat, &lastExecutionSequence, &annotations);
     statescript_view::DrawGroups(view);
 
     for(Link &link : view.links)
@@ -497,7 +695,10 @@ void Viewer::Impl::DrawEditorContent(
   ed::Suspend();
 
   if(ed::ShowNodeContextMenu(&contextNodeId))
+  {
+    nodeAnnotationInput[0] = '\0';
     ImGui::OpenPopup("Node Context Menu");
+  }
   else if(ed::ShowPinContextMenu(&contextPinId))
     ImGui::OpenPopup("Pin Context Menu");
   else if(ed::ShowLinkContextMenu(&contextLinkId))
@@ -506,6 +707,54 @@ void Viewer::Impl::DrawEditorContent(
   ed::Resume();
 
   DrawContextMenus();
+}
+
+void Viewer::Impl::DrawGraphVariableOverlay(
+    const debug_client::PlayerScript *script,
+    const std::unordered_set<std::string> *changedVariables,
+    const ImVec2 &editorTopLeft, const ImVec2 &editorSize)
+{
+  if(!script)
+    return;
+
+  const int currentGraphId = graphModel.current_graph() ? graphModel.current_graph()->index : -1;
+  if(currentGraphId < 0)
+    return;
+
+  auto active = std::find_if(script->instances.begin(), script->instances.end(),
+      [this, currentGraphId](const auto &instance) {
+        return instance.id == selectedInstanceId &&
+               static_cast<int>(instance.graph) == currentGraphId;
+      });
+  if(active == script->instances.end())
+    active = std::find_if(script->instances.begin(), script->instances.end(),
+        [currentGraphId](const auto &instance) {
+          return static_cast<int>(instance.graph) == currentGraphId;
+        });
+  if(active == script->instances.end())
+    return;
+
+  const float width = std::min(390.0f, std::max(260.0f, editorSize.x * 0.36f));
+  const float height = std::min(310.0f, std::max(150.0f, editorSize.y * 0.42f));
+
+  const ImVec2 restoreCursor = ImGui::GetCursorScreenPos();
+  ImGui::SetCursorScreenPos(ImVec2(editorTopLeft.x + 10.0f, editorTopLeft.y + 10.0f));
+  ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 6.0f);
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 8.0f));
+  ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.055f, 0.075f, 0.11f, 0.91f));
+  ImGui::BeginChild("##graph_variables_overlay", ImVec2(width, height), true,
+                    ImGuiWindowFlags_NoSavedSettings);
+  ImGui::TextColored(ImVec4(0.52f, 0.83f, 1.0f, 1.0f), "CURRENT GRAPH");
+  ImGui::SameLine();
+  ImGui::TextDisabled("0x%04X  ·  instance %u", currentGraphId, active->id);
+  DrawVariableList("Graph variables", active->variables, active->variablesTruncated,
+                   "instance/" + std::to_string(active->id), changedVariables,
+                   active->graph, statescript_annotations::VariableScope::Instance,
+                   active->id);
+  ImGui::EndChild();
+  ImGui::PopStyleColor();
+  ImGui::PopStyleVar(2);
+  ImGui::SetCursorScreenPos(restoreCursor);
 }
 
 void Viewer::Impl::Draw(const debug_client::PlayerScript *script,
@@ -519,33 +768,57 @@ void Viewer::Impl::Draw(const debug_client::PlayerScript *script,
     {
       observedItems.clear();
       observedItems.insert(pendingObservedItems.begin(), pendingObservedItems.end());
+      if(pendingHasSelectedInstance)
+      {
+        selectedInstanceId = pendingSelectedInstanceId;
+        hasSelectedInstance = true;
+      }
+      if(pendingBackNavigation && !graphHistory.empty())
+        graphHistory.pop_back();
       RebuildEditor();
     }
     pendingObservedItems.clear();
+    pendingBackNavigation = false;
+    pendingHasSelectedInstance = false;
   }
   EditorScope scope;
   ed::SetCurrentEditor(editor.get());
   DrawToolbar();
+  if(!annotations.error().empty())
+    ImGui::TextColored(ImVec4(1.0f, 0.42f, 0.36f, 1.0f), "Annotation storage: %s",
+                       annotations.error().c_str());
   if(resetRequested)
     RebuildEditor();
 
-  if(ImGui::BeginTable("##viewer_layout", 2,
+  if(ImGui::BeginTable("##viewer_layout", 3,
                        ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV,
                        ImVec2(0, 0)))
   {
     ImGui::TableSetupColumn("Entity variables", ImGuiTableColumnFlags_WidthFixed, 360.0f);
+    ImGui::TableSetupColumn("Graph navigation", ImGuiTableColumnFlags_WidthFixed, 270.0f);
     ImGui::TableSetupColumn("Graph", ImGuiTableColumnFlags_WidthStretch);
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
-    ImGui::BeginChild("##variables", ImVec2(0, 0));
-    DrawVariableSidebar(script, changedVariables, observationMode);
+    ImGui::BeginChild("##entity_variables", ImVec2(0, 0));
+    DrawEntityVariableColumn(script, changedVariables, observationMode);
+    ImGui::EndChild();
+    ImGui::TableNextColumn();
+    ImGui::BeginChild("##graph_navigation", ImVec2(0, 0));
+    DrawGraphNavigationColumn(script);
     ImGui::EndChild();
     ImGui::TableNextColumn();
     ImGui::BeginChild("##graph", ImVec2(0, 0));
+    const ImVec2 graphTopLeft = ImGui::GetCursorScreenPos();
+    const ImVec2 graphSize = ImGui::GetContentRegionAvail();
     if(framesUntilFit > 0 && --framesUntilFit == 0 && ed::GetNodeCount() > 0)
       ed::NavigateToContent();
     DrawEditorContent(script, changedVariables);
     ed::End();
+
+    // Draw the variable panel after the node editor has ended. The panel still
+    // uses absolute screen coordinates, so it remains a top-left overlay while
+    // avoiding nested ImGui windows inside ax::NodeEditor::Begin/End.
+    DrawGraphVariableOverlay(script, changedVariables, graphTopLeft, graphSize);
 
     if(layoutPending)
     {
@@ -566,6 +839,7 @@ void Viewer::Init()
   EditorScope scope;
   impl_ = std::make_unique<Impl>();
   impl_->graphModel.Load(DefaultStatescriptGraphPath());
+  impl_->annotations.Load(ViewerModuleDirectory() / L"statescript_annotations.txt");
   impl_->RebuildEditor();
 }
 
@@ -575,6 +849,11 @@ bool Viewer::SelectGraph(std::uint32_t graphId, const std::vector<int> &observed
 {
   if(!impl_ || !impl_->graphModel.SelectGraphId(static_cast<int>(graphId)))
     return false;
+  // A new external inspection starts a fresh navigation path. This prevents
+  // the Back button from returning into a graph belonging to a previous entity.
+  impl_->graphHistory.clear();
+  impl_->pendingBackNavigation = false;
+  impl_->pendingHasSelectedInstance = false;
   impl_->observedItems.clear();
   impl_->observedItems.insert(observedItems.begin(), observedItems.end());
   impl_->RebuildEditor();

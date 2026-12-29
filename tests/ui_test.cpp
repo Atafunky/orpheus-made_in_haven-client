@@ -1,4 +1,8 @@
-// Standalone host for debugging the injected overlay UI without a game.
+// Standalone host for the remote debugger UI without a game.
+//
+// This is the debugger_ui_test CMake target. It owns a normal Win32 + D3D11
+// window and reuses the same debug client, Match Inspector, StateScript Node
+// Viewer, entity list and XYZ history UI as the injected DLL.
 
 #ifndef WIN32_LEAN_AND_MEAN
 #    define WIN32_LEAN_AND_MEAN
@@ -130,7 +134,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
   WNDCLASSEXW wc{sizeof(wc), CS_CLASSDC, window_proc, 0L, 0L, instance, nullptr, nullptr, nullptr,
                  nullptr, L"OrpheusUiTestWindow", nullptr};
   RegisterClassExW(&wc);
-  HWND window = CreateWindowW(wc.lpszClassName, L"ORPHEUS UI Test - Made in Haven Debugger",
+  HWND window = CreateWindowW(wc.lpszClassName, L"ORPHEUS Remote Debugger - Made in Haven",
                               WS_OVERLAPPEDWINDOW, 100, 100, 1400, 900, nullptr, nullptr, instance,
                               nullptr);
   if(!create_device(window))

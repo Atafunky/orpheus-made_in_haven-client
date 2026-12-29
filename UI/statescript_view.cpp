@@ -187,7 +187,8 @@ void DrawNodes(ViewState &view, const std::unordered_set<void *> &linkedPins,
                const debug_client::PlayerScript *script, int graphId, bool wrapExpressions,
                const std::unordered_set<std::string> *changedVariables,
                std::unordered_map<std::uint32_t, float> *nodeHeat,
-               std::uint64_t *lastExecutionSequence)
+               std::uint64_t *lastExecutionSequence,
+               const statescript_annotations::Store *annotations)
 {
   util::BlueprintNodeBuilder builder;
   if(script && nodeHeat && lastExecutionSequence)
@@ -221,9 +222,12 @@ void DrawNodes(ViewState &view, const std::unordered_set<void *> &linkedPins,
     builder.Begin(node.ID);
     builder.Header(active ? ImColor(255, 150, 45, glow) : node.Color);
     ImGui::Spring(0);
-    ImGui::TextUnformatted(node.Name.c_str());
+    const std::string *customName = annotations && node.SsItem >= 0
+        ? annotations->NodeName(static_cast<std::uint32_t>(graphId), static_cast<std::uint32_t>(node.SsItem))
+        : nullptr;
+    ImGui::TextUnformatted(customName ? customName->c_str() : node.Name.c_str());
     ImGui::Spring(1);
-    ImGui::TextDisabled("#%d", node.SsItem);
+    ImGui::TextDisabled("%s  ·  #%d", node.SsClass.c_str(), node.SsItem);
     ImGui::Dummy(ImVec2(0, 28));
     builder.EndHeader();
 

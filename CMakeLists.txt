@@ -13,7 +13,7 @@ endif()
 
 option(IMGUI_OVERLAY_BUILD_TESTS "Build the hooking library tests" ON)
 option(IMGUI_OVERLAY_BUILD_NODE_VIEWER_TEST "Build the standalone node viewer test window (Win32 + D3D11)" ON)
-option(IMGUI_OVERLAY_BUILD_UI_TEST "Build the standalone overlay UI test window (Win32 + D3D11)" ON)
+option(IMGUI_OVERLAY_BUILD_UI_TEST "Build the standalone remote debugger window (Win32 + D3D11)" ON)
 option(IMGUI_OVERLAY_BUILD_DEBUGGER_PROTOCOL_TEST "Build the headless remote debugger protocol smoke test" ON)
 
 # The package selects matching Debug/Release libraries and brings in Abseil
@@ -104,6 +104,8 @@ add_library(d3d11_imgui_hook SHARED
         UI/d3d11hooks.cpp
         UI/node_viewer.hpp
         UI/node_viewer.cpp
+        UI/statescript_annotations.hpp
+        UI/statescript_annotations.cpp
         UI/statescript_graph.hpp
         UI/statescript_graph.cpp
         UI/graph_view_model.hpp
@@ -164,6 +166,8 @@ if(IMGUI_OVERLAY_BUILD_NODE_VIEWER_TEST)
                 tests/node_viewer_test.cpp
                 UI/node_viewer.cpp
                 UI/node_viewer.hpp
+                UI/statescript_annotations.hpp
+                UI/statescript_annotations.cpp
                 UI/statescript_graph.hpp
                 UI/statescript_graph.cpp
                 UI/graph_view_model.hpp
@@ -212,14 +216,16 @@ if(IMGUI_OVERLAY_BUILD_NODE_VIEWER_TEST)
 endif()
 
 # -----------------------------------------------------------------------------
-# Standalone overlay UI test window. This reuses the exact overlay_ui drawing
+# Standalone remote debugger window. This reuses the exact overlay_ui drawing
 # code from the injected DLL, with a local D3D11 host instead of a game hook.
+# The executable is a first-class debugger target so it can be launched and
+# debugged directly from CLion or Visual Studio.
 # -----------------------------------------------------------------------------
 if(IMGUI_OVERLAY_BUILD_UI_TEST)
     if(NOT WIN32)
-        message(STATUS "IMGUI_OVERLAY_BUILD_UI_TEST requires Win32; skipping ui_test")
+        message(STATUS "IMGUI_OVERLAY_BUILD_UI_TEST requires Win32; skipping debugger_ui_test")
     else()
-        add_executable(ui_test WIN32
+        add_executable(debugger_ui_test WIN32
                 tests/ui_test.cpp
                 UI/ui.cpp
                 UI/ui.h
@@ -229,6 +235,8 @@ if(IMGUI_OVERLAY_BUILD_UI_TEST)
                 ${DEBUGGER_PROTO_SOURCES}
                 UI/node_viewer.cpp
                 UI/node_viewer.hpp
+                UI/statescript_annotations.hpp
+                UI/statescript_annotations.cpp
                 UI/statescript_graph.hpp
                 UI/statescript_graph.cpp
                 UI/graph_view_model.hpp
@@ -250,7 +258,7 @@ if(IMGUI_OVERLAY_BUILD_UI_TEST)
                 UI/utilities/drawing.cpp
                 UI/utilities/widgets.cpp
         )
-        target_include_directories(ui_test PRIVATE
+        target_include_directories(debugger_ui_test PRIVATE
                 ${CMAKE_CURRENT_SOURCE_DIR}
                 ${IMGUI_DIR}
                 ${IMGUI_DIR}/backends
@@ -259,13 +267,26 @@ if(IMGUI_OVERLAY_BUILD_UI_TEST)
                 ${ZLIB_ROOT}/include
                 ${CMAKE_CURRENT_SOURCE_DIR}/generated
         )
-        target_link_libraries(ui_test PRIVATE
+        target_link_libraries(debugger_ui_test PRIVATE
                 d3d11
                 dxgi
                 ws2_32
                 IMGUI_NODE_EDITOR
                 ${ZLIB_STATIC}
                 protobuf::libprotobuf-lite
+        )
+
+        # Keep the old target name usable in existing local build commands while
+        # exposing the descriptive debugger_ui_test target in IDEs.
+        add_custom_target(ui_test DEPENDS debugger_ui_test)
+
+        # Node Viewer resolves its graph bundle relative to injector.ini. The
+        # standalone debugger has no injected DLL directory, so stage the same
+        # configuration beside the executable.
+        add_custom_command(TARGET debugger_ui_test POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/injector.ini"
+                "$<TARGET_FILE_DIR:debugger_ui_test>/injector.ini"
         )
     endif()
 endif()

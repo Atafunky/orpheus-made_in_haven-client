@@ -55,6 +55,7 @@ void Client::Disconnect() {
   connected_ = false; status_ = "Disconnected"; build_.clear(); lobbyPlayers_ = 0;
   rooms_.clear(); matches_.clear(); matchesTruncated_ = false; supportsDetail_ = false; supportsScriptInspection_ = false;
   subscription_ = Subscription::None;
+  supportsEntities_ = entitiesOnly_ = false;
   subscriptionMatchId_.clear();
   subscriptionEntity_ = 0;
   detail_.reset(); playerScript_.reset(); scriptRevision_ = 0;
@@ -88,6 +89,7 @@ bool Client::Connect(const std::string &host, std::uint16_t port) {
   build_ = hello.hello().build();
   for(const auto &capability : hello.hello().capabilities()) {
     supportsDetail_ |= capability == "match_detail";
+    supportsEntities_ |= capability == "match_entities";
     supportsScriptInspection_ |= capability == "player_script";
   }
   u_long nonblocking = 1;
@@ -130,12 +132,17 @@ bool Client::SubscribeMatches() {
   matches_.clear(); detail_.reset(); playerScript_.reset(); matchesTruncated_ = false; status_ = "Waiting for match list";
   proto::Frame frame; frame.mutable_subscribe_matches(); return SendFrame(frame);
 }
-bool Client::SubscribeMatch(std::string id) {
+bool Client::SubscribeMatch(std::string id, bool entitiesOnly) {
+  if (entitiesOnly && !supportsEntities_) return false;
+  entitiesOnly_ = entitiesOnly;
   subscription_ = Subscription::Match;
   subscriptionMatchId_ = id;
   subscriptionEntity_ = 0;
   detail_.reset(); playerScript_.reset(); status_ = "Waiting for match data";
-  proto::Frame frame; frame.mutable_subscribe_match()->set_id(id); return SendFrame(frame);
+  proto::Frame frame;
+  frame.mutable_subscribe_match()->set_id(id);
+  frame.mutable_subscribe_match()->set_entities_only(entitiesOnly);
+  return SendFrame(frame);
 }
 bool Client::SubscribePlayerScript(std::string matchId, std::uint64_t entity) {
   subscription_ = Subscription::PlayerScript;
@@ -149,7 +156,22 @@ bool Client::SubscribePlayerScript(std::string matchId, std::uint64_t entity) {
   return SendFrame(frame);
 }
 
-void Client::Pump() {
+bool Client::RequestMatchSample() {
+  // GetMatch leaves the normal subscription in place. Wait for fresh data
+  // before asking again, even on a slow connection or a very fast UI loop.
+  const auto now = std::chrono::steady_clock::now();
+  if (!connected_ || subscription_ != Subscription::Match || !detail_ ||
+      samplePending_ || now < nextSample_) return false;
+  proto::Frame frame;
+  frame.mutable_get_match()->set_id(detail_->id);
+  frame.mutable_get_match()->set_entities_only(entitiesOnly_);
+  if (!SendFrame(frame)) return false;
+  samplePending_ = true;
+  nextSample_ = now + std::chrono::milliseconds(16);
+  return true;
+}
+
+void Client::Pump(MatchObserver onMatch) {
   if(!connected_) return;
   const auto socket = static_cast<Socket>(socket_);
   for(;;) {
@@ -178,10 +200,10 @@ void Client::Pump() {
       receiveBuffer_.erase(receiveBuffer_.begin(), receiveBuffer_.begin() + static_cast<std::ptrdiff_t>(size + 4));
     }
   }
-  while(!receiveQueue_.empty()) { Apply(receiveQueue_.front()); receiveQueue_.pop_front(); }
+  while(!receiveQueue_.empty()) { Apply(receiveQueue_.front(), onMatch); receiveQueue_.pop_front(); }
 }
 
-void Client::Apply(const proto::Frame &frame) {
+void Client::Apply(const proto::Frame &frame, MatchObserver onMatch) {
   if(frame.has_error()) {
     // Only discard data for the active view. A response from a subscription
     // that was replaced can still be in the socket queue during a transition.
@@ -211,13 +233,23 @@ void Client::Apply(const proto::Frame &frame) {
     if(subscription_ != Subscription::Match) return;
     const auto &state = frame.match_state();
     if(!subscriptionMatchId_.empty() && state.id() != subscriptionMatchId_) return;
-    MatchDetail detail{state.id(), state.tick(), state.truncated(), {}};
+    if (state.entities_only() != entitiesOnly_) return;
+    MatchDetail detail{state.id(), state.tick(), state.truncated(), {}, entitiesOnly_, {}};
+    for (const auto &row : state.entities()) {
+      detail.entities.push_back(WorldEntity{row.entity(), row.owner(), row.team(), row.definition(),
+        row.name(), row.kind(), row.has_parent() ? std::optional(row.parent()) : std::nullopt,
+        row.has_health() ? std::optional(row.health()) : std::nullopt,
+        row.has_max_health() ? std::optional(row.max_health()) : std::nullopt,
+        row.x(), row.y(), row.z()});
+    }
     for(const auto &actor : state.actors())
       detail.actors.push_back(Actor{actor.entity(), actor.is_player(), actor.team(), actor.alive(),
         actor.has_health() ? std::optional<float>(actor.health()) : std::nullopt,
         actor.has_max_health() ? std::optional<float>(actor.max_health()) : std::nullopt,
         actor.x(), actor.y(), actor.z()});
     detail_ = std::move(detail); status_ = "Connected";
+    samplePending_ = false;
+    if (onMatch) onMatch(*detail_);
     return;
   }
   if(frame.has_player_script_state()) {

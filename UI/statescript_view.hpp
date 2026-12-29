@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "UI/debug_snapshot.hpp"
+#include "UI/statescript_annotations.hpp"
 
 namespace statescript { struct Graph; }
 
@@ -28,7 +29,9 @@ struct Node;
 struct Pin
 {
   ed::PinId ID;
-  Node *Owner = nullptr;
+  // Store the stable editor ID instead of a Node pointer. ViewState::nodes is
+  // a vector and can relocate nodes while a graph is being constructed.
+  ed::NodeId Owner = 0;
   std::string Name;
   PinType Type = PinType::Flow;
   PinKind Kind = PinKind::Input;
@@ -93,6 +96,7 @@ void DrawNodes(ViewState &view, const std::unordered_set<void *> &linkedPins,
                const debug_client::PlayerScript *script, int graphId, bool wrapExpressions,
                const std::unordered_set<std::string> *changedVariables,
                std::unordered_map<std::uint32_t, float> *nodeHeat,
-               std::uint64_t *lastExecutionSequence);
+               std::uint64_t *lastExecutionSequence,
+               const statescript_annotations::Store *annotations = nullptr);
 void DrawGroups(ViewState &view);
 } // namespace statescript_view

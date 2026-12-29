@@ -1,3 +1,9 @@
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef IMGUI_DEFINE_MATH_OPERATORS
+#define IMGUI_DEFINE_MATH_OPERATORS
+#endif
 #include <windows.h>
 
 #include "ui.h"
@@ -13,6 +19,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include "position_chart.hpp"
 // =============================================================================
 // ImGui overlay window
 //
@@ -43,6 +50,13 @@ bool g_ShowDemoWindow = false;
 bool g_ObservationMode = false;
 float g_WindowScale = 1.0f;
 
+std::unordered_map<std::uint64_t, position_chart::History> g_PositionHistory;
+std::string g_PositionHistoryMatch;
+std::uint32_t g_LastPositionTick = 0;
+bool g_XyzChartOpen = false;
+std::uint64_t g_XyzChartEntity = 0;
+position_chart::Chart g_XyzChart;
+
   void ClearScriptInspectorState()
   {
     g_InspectedEntity = 0;
@@ -64,9 +78,58 @@ float g_WindowScale = 1.0f;
       g_DebugClient.SubscribeLobby();
   }
 
+void ResetPositionHistory()
+{
+  g_PositionHistory.clear();
+  g_PositionHistoryMatch.clear();
+  g_LastPositionTick = 0;
+  g_XyzChartOpen = false;
+  g_XyzChartEntity = 0;
+  g_XyzChart = {};
+}
+
+void RecordPositionHistory(const debug_client::MatchDetail &detail)
+{
+  if (g_PositionHistoryMatch != detail.id || detail.tick < g_LastPositionTick) {
+    ResetPositionHistory();
+    g_PositionHistoryMatch = detail.id;
+  }
+  g_LastPositionTick = detail.tick;
+  for (const auto &actor : detail.actors)
+    position_chart::Record(g_PositionHistory[actor.entity], {detail.tick, {actor.x, actor.y, actor.z}});
+  for (const auto &row : detail.entities)
+    position_chart::Record(g_PositionHistory[row.entity], {detail.tick, {row.x, row.y, row.z}});
+  // Short-lived deployables can produce many IDs. Keep a departed object only
+  // while its last trace is still open for inspection.
+  std::erase_if(g_PositionHistory, [&](const auto &entry) {
+    return entry.second.back().tick != detail.tick && (!g_XyzChartOpen || entry.first != g_XyzChartEntity);
+  });
+}
+
 ImGuiWindowFlags DebuggerWindowFlags()
 {
   return g_ObservationMode ? ImGuiWindowFlags_NoInputs : 0;
+}
+
+void DrawXyzChart()
+{
+  if (!g_XyzChartOpen) return;
+  const auto it = g_PositionHistory.find(g_XyzChartEntity);
+  if (it == g_PositionHistory.end() || it->second.empty()) return;
+  const bool live = g_DebugClient.detail() && it->second.back().tick == g_LastPositionTick;
+  ImGui::SetNextWindowSize(ImVec2(900, 540), ImGuiCond_FirstUseEver);
+  ImGui::SetNextWindowBgAlpha(g_ObservationMode ? 0.04f : 1.0f);
+  if (ImGui::Begin("XYZ position history", &g_XyzChartOpen, DebuggerWindowFlags())) {
+    ImGui::Text("Server position  |  Entity %08llX", static_cast<unsigned long long>(g_XyzChartEntity));
+    if (!live) {
+      ImGui::SameLine();
+      ImGui::TextDisabled("No live match data");
+    }
+    g_XyzChart.Draw(it->second);
+    if (live && g_XyzChartOpen && g_XyzChart.fast && !g_XyzChart.paused)
+      g_DebugClient.RequestMatchSample();
+  }
+  ImGui::End();
 }
 
 const debug_client::ScriptVariable *FindVariable(
@@ -171,13 +234,101 @@ void DrawMatches() {
   }
 }
 
+void DrawPositionButton(std::uint64_t entity) {
+  ImGui::PushID(static_cast<int>(entity));
+  if (ImGui::SmallButton("XYZ")) {
+    if (!g_XyzChartOpen || g_XyzChartEntity != entity) g_XyzChart = {};
+    g_XyzChartEntity = entity;
+    g_XyzChartOpen = true;
+  }
+  if (ImGui::IsItemHovered()) ImGui::SetTooltip("Show X/Y/Z values over tick");
+  ImGui::PopID();
+}
+
+void DrawWorldEntities(const debug_client::MatchDetail &detail) {
+  static ImGuiTextFilter filter;
+  filter.Draw("Filter##world_entities", ImGui::GetFontSize() * 12);
+  if (ImGui::IsItemHovered()) ImGui::SetTooltip("Name, type, entity ID, owner or definition");
+  if (detail.entities.empty()) {
+    ImGui::TextDisabled("No pets or deployables in this snapshot.");
+    return;
+  }
+  const float unit = ImGui::CalcTextSize("0").x;
+  const auto flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollX |
+                     ImGuiTableFlags_ScrollY | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingFixedFit;
+  if (!ImGui::BeginTable("##world_entities", 7, flags, ImVec2(0, -1))) return;
+  ImGui::TableSetupScrollFreeze(1, 1);
+  ImGui::TableSetupColumn("Object", ImGuiTableColumnFlags_WidthFixed, unit * 19);
+  ImGui::TableSetupColumn("Entity", ImGuiTableColumnFlags_WidthFixed, unit * 10);
+  ImGui::TableSetupColumn("Owner", ImGuiTableColumnFlags_WidthFixed, unit * 10);
+  ImGui::TableSetupColumn("Team", ImGuiTableColumnFlags_WidthFixed, unit * 5);
+  ImGui::TableSetupColumn("Health", ImGuiTableColumnFlags_WidthFixed, unit * 12);
+  ImGui::TableSetupColumn("Position (X, Y, Z)", ImGuiTableColumnFlags_WidthFixed, unit * 29);
+  ImGui::TableSetupColumn("Definition", ImGuiTableColumnFlags_WidthFixed, unit * 18);
+  ImGui::TableHeadersRow();
+  bool shown = false;
+  for (const auto &row : detail.entities) {
+    char ids[64];
+    std::snprintf(ids, sizeof(ids), "%08X %08X %016llX", row.entity, row.owner,
+                  static_cast<unsigned long long>(row.definition));
+    if (filter.IsActive() && !filter.PassFilter((row.name + " " + row.kind + " " + ids).c_str())) continue;
+    shown = true;
+    ImGui::TableNextColumn();
+    ImGui::TextColored(ImVec4(.48f, .81f, 1, 1), "%s", row.name.empty() ? row.kind.c_str() : row.name.c_str());
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s%s%s", row.name.c_str(), row.name.empty() ? "" : "  |  ", row.kind.c_str());
+    if (!row.name.empty()) ImGui::TextDisabled("%s", row.kind.c_str());
+    ImGui::TableNextColumn();
+    ImGui::Text("%08X", row.entity);
+    DrawPositionButton(row.entity);
+    ImGui::TableNextColumn();
+    ImGui::Text("%08X", row.owner);
+    if (row.parent) {
+      ImGui::TextDisabled("%08X", *row.parent);
+      if (ImGui::IsItemHovered()) ImGui::SetTooltip("Parent or attachment");
+    }
+    ImGui::TableNextColumn();
+    ImGui::Text("%u", row.team);
+    ImGui::TableNextColumn();
+    if (row.health && row.maxHealth) ImGui::Text("%.0f / %.0f", *row.health, *row.maxHealth);
+    else if (row.health) ImGui::Text("%.1f", *row.health);
+    else ImGui::TextDisabled("--");
+    ImGui::TableNextColumn();
+    ImGui::Text("%.3f, %.3f, %.3f", row.x, row.y, row.z);
+    ImGui::TableNextColumn();
+    ImGui::TextDisabled("%016llX", static_cast<unsigned long long>(row.definition));
+  }
+  if (!shown) {
+    ImGui::TableNextColumn();
+    ImGui::TextDisabled("No matches");
+  }
+  ImGui::EndTable();
+}
+
 void DrawMatchDetail(const debug_client::MatchDetail &detail) {
   ImGui::SeparatorText("Match details");
   for (const auto &match : g_DebugClient.matches())
     if (match.id == detail.id)
       ImGui::Text("%s  |  %s", match.name.c_str(), match.id.c_str());
-  ImGui::Text("Tick %u   |   %zu actors%s", detail.tick, detail.actors.size(),
-              detail.truncated ? " (truncated)" : "");
+  const bool actors = ImGui::RadioButton("Actors", !detail.entitiesOnly);
+  ImGui::SameLine();
+  ImGui::BeginDisabled(!g_DebugClient.supports_entities());
+  const bool entities = ImGui::RadioButton("Entities", detail.entitiesOnly);
+  ImGui::EndDisabled();
+  if (!g_DebugClient.supports_entities() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+    ImGui::SetTooltip("Update the server to list pets and deployables.");
+  if ((actors && detail.entitiesOnly) || (entities && !detail.entitiesOnly)) {
+    ResetPositionHistory();
+    g_DebugClient.SubscribeMatch(detail.id, entities);
+    return; // SubscribeMatch invalidates detail.
+  }
+  ImGui::SameLine();
+  ImGui::TextDisabled("Tick %u  |  %zu %s%s", detail.tick,
+      detail.entitiesOnly ? detail.entities.size() : detail.actors.size(),
+      detail.entitiesOnly ? "entities" : "actors", detail.truncated ? " (truncated)" : "");
+  if (detail.entitiesOnly) {
+    DrawWorldEntities(detail);
+    return;
+  }
   if (!g_DebugClient.supports_script_inspection())
     ImGui::TextDisabled("Server does not expose live player StateScript snapshots.");
   if (detail.actors.empty()) {
@@ -185,7 +336,7 @@ void DrawMatchDetail(const debug_client::MatchDetail &detail) {
     return;
   }
   std::uint64_t inspectEntity = 0;
-  if (!ImGui::BeginTable("##actors", 7, ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable |
+  if (!ImGui::BeginTable("##actors", 8, ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable |
                                       ImGuiTableFlags_ScrollY, ImVec2(0, -1)))
     return;
   ImGui::TableSetupScrollFreeze(0, 1);
@@ -195,6 +346,7 @@ void DrawMatchDetail(const debug_client::MatchDetail &detail) {
   ImGui::TableSetupColumn("State");
   ImGui::TableSetupColumn("Health", ImGuiTableColumnFlags_WidthStretch, 1.5f);
   ImGui::TableSetupColumn("Position (X, Y, Z)", ImGuiTableColumnFlags_WidthStretch, 2.5f);
+  ImGui::TableSetupColumn("Position graph");
   ImGui::TableSetupColumn("StateScript");
   ImGui::TableHeadersRow();
   for (const auto &actor : detail.actors) {
@@ -215,6 +367,8 @@ void DrawMatchDetail(const debug_client::MatchDetail &detail) {
       ImGui::TextDisabled("--");
     ImGui::TableNextColumn();
     ImGui::Text("%.1f, %.1f, %.1f", actor.x, actor.y, actor.z);
+    ImGui::TableNextColumn();
+    DrawPositionButton(actor.entity);
     ImGui::TableNextColumn();
     ImGui::BeginDisabled(!actor.isPlayer || !g_DebugClient.supports_script_inspection());
     ImGui::PushID(static_cast<int>(actor.entity));
@@ -294,7 +448,8 @@ void DrawPlayerScript(const debug_client::PlayerScript &script) {
 
 void DrawRemoteDebugger(const overlay_ui::FrameInfo &info,
                         const std::vector<overlay_ui::LogEntry> &log) {
-  g_DebugClient.Pump();
+  g_DebugClient.Pump(RecordPositionHistory);
+  if (!g_DebugClient.connected() && !g_PositionHistoryMatch.empty()) ResetPositionHistory();
   if (g_DebugClient.script_revision() != g_LastScriptRevision) {
     g_LastScriptRevision = g_DebugClient.script_revision();
     if (g_DebugClient.player_script()) {
@@ -354,11 +509,13 @@ void DrawRemoteDebugger(const overlay_ui::FrameInfo &info,
     ImGui::End();
     if (!open) {
       g_InspectorOpen = false;
+      ResetPositionHistory();
       ClearScriptInspectorState();
       g_InspectedMatch.clear();
       if (g_DebugPage == DebugPage::Matches) g_DebugClient.SubscribeMatches();
     }
   }
+  DrawXyzChart();
   ImGui::SetNextWindowSize(ImVec2(720.0f, 720.0f), ImGuiCond_FirstUseEver);
   ImGui::SetNextWindowPos(ImVec2(40.0f, 40.0f), ImGuiCond_FirstUseEver);
   bool visible = g_Visible;
@@ -374,6 +531,7 @@ void DrawRemoteDebugger(const overlay_ui::FrameInfo &info,
           g_InspectorOpen = false;
           ClearScriptInspectorState();
           g_InspectedMatch.clear();
+          ResetPositionHistory();
         }
         ImGui::SameLine();
         ImGui::Text("%s  |  %s", g_DebugHost, g_DebugClient.build().c_str());
