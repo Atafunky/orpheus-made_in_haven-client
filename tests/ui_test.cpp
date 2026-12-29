@@ -191,9 +191,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
     occluded = swapchain->Present(1, 0) == DXGI_STATUS_OCCLUDED;
   }
 
-  overlay_ui::Shutdown();
   ImGui_ImplDX11_Shutdown();
   ImGui_ImplWin32_Shutdown();
+  overlay_ui::Shutdown();
   cleanup_device();
   DestroyWindow(window);
   UnregisterClassW(wc.lpszClassName, instance);
