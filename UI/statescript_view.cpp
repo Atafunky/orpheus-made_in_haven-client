@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstdio>
+#include <limits>
 #include <string>
 #include <unordered_set>
 #include <unordered_map>
@@ -188,7 +189,9 @@ void DrawNodes(ViewState &view, const std::unordered_set<void *> &linkedPins,
                const std::unordered_set<std::string> *changedVariables,
                std::unordered_map<std::uint32_t, float> *nodeHeat,
                std::uint64_t *lastExecutionSequence,
-               const statescript_annotations::Store *annotations)
+               const statescript_annotations::Store *annotations,
+               const std::unordered_map<int, std::vector<std::uint32_t>> *subgraphTargets,
+               std::uint32_t *requestedSubgraph)
 {
   util::BlueprintNodeBuilder builder;
   if(script && nodeHeat && lastExecutionSequence)
@@ -230,6 +233,28 @@ void DrawNodes(ViewState &view, const std::unordered_set<void *> &linkedPins,
     ImGui::TextDisabled("%s  ·  #%d", node.SsClass.c_str(), node.SsItem);
     ImGui::Dummy(ImVec2(0, 28));
     builder.EndHeader();
+
+    if(subgraphTargets && requestedSubgraph && node.SsState >= 0)
+    {
+      const auto target = subgraphTargets->find(node.SsState);
+      if(target != subgraphTargets->end() && !target->second.empty())
+      {
+        ImGui::BeginHorizontal("subgraph_entry");
+        ImGui::TextDisabled("SUBGRAPH");
+        ImGui::Spring(1);
+        for(const std::uint32_t instanceId : target->second)
+        {
+          ImGui::PushID(static_cast<int>(instanceId));
+          char label[64]{};
+          std::snprintf(label, sizeof(label), "Enter %u", instanceId);
+          if(ImGui::SmallButton(label))
+            *requestedSubgraph = instanceId;
+          ImGui::PopID();
+          ImGui::SameLine();
+        }
+        ImGui::EndHorizontal();
+      }
+    }
 
     for(Pin &pin : node.Inputs)
     {

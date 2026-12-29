@@ -8,8 +8,8 @@
 #include <imgui_node_editor.h>
 
 #include <string>
-#include <unordered_set>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "UI/debug_snapshot.hpp"
@@ -97,6 +97,8 @@ void DrawNodes(ViewState &view, const std::unordered_set<void *> &linkedPins,
                const std::unordered_set<std::string> *changedVariables,
                std::unordered_map<std::uint32_t, float> *nodeHeat,
                std::uint64_t *lastExecutionSequence,
-               const statescript_annotations::Store *annotations = nullptr);
+               const statescript_annotations::Store *annotations = nullptr,
+               const std::unordered_map<int, std::vector<std::uint32_t>> *subgraphTargets = nullptr,
+               std::uint32_t *requestedSubgraph = nullptr);
 void DrawGroups(ViewState &view);
 } // namespace statescript_view
