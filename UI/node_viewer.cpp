@@ -152,6 +152,9 @@ struct Viewer::Impl
   void DrawEntityVariableColumn(const debug_client::PlayerScript *script,
                                 const std::unordered_set<std::string> *changedVariables,
                                 bool observationMode);
+  void DrawAllGraphVariables(const debug_client::PlayerScript *script,
+                             const std::unordered_set<std::string> *changedVariables,
+                             bool observationMode);
   void DrawGraphNavigationColumn(const debug_client::PlayerScript *script);
   void DrawGraphVariableOverlay(const debug_client::PlayerScript *script,
                                const std::unordered_set<std::string> *changedVariables,
@@ -451,6 +454,48 @@ void Viewer::Impl::DrawEntityVariableColumn(
   DrawGraphNavigationColumn(script);
 }
 
+void Viewer::Impl::DrawAllGraphVariables(
+    const debug_client::PlayerScript *script,
+    const std::unordered_set<std::string> *changedVariables,
+    bool observationMode)
+{
+  if(!script)
+  {
+    ImGui::TextDisabled("Inspect a player to load graph variables.");
+    return;
+  }
+
+  if(!observationMode)
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.055f, 0.07f, 0.10f, 0.96f));
+  ImGui::BeginChild("##all_graph_variables_panel", ImVec2(0, 0), true);
+  ImGui::TextColored(ImVec4(0.52f, 0.83f, 1.0f, 1.0f), "ALL GRAPH VARIABLES");
+  ImGui::SameLine();
+  ImGui::TextDisabled("%zu instances", script->instances.size());
+  ImGui::Separator();
+
+  for(const auto &instance : script->instances)
+  {
+    ImGui::PushID(static_cast<int>(instance.id));
+    ImGui::Text("Graph 0x%04X  ·  instance %u", instance.graph, instance.id);
+    if(instance.parentInstance)
+    {
+      ImGui::SameLine();
+      ImGui::TextDisabled("parent %u", *instance.parentInstance);
+    }
+    DrawVariableList("Variables", instance.variables, instance.variablesTruncated,
+                     "instance/" + std::to_string(instance.id), changedVariables,
+                     instance.graph, statescript_annotations::VariableScope::Instance,
+                     instance.id);
+    ImGui::Separator();
+    ImGui::PopID();
+  }
+  if(script->instances.empty())
+    ImGui::TextDisabled("No graph instances");
+  ImGui::EndChild();
+  if(!observationMode)
+    ImGui::PopStyleColor();
+}
+
 void Viewer::Impl::DrawGraphNavigationColumn(const debug_client::PlayerScript *script)
 {
   if(!script)
@@ -743,11 +788,26 @@ void Viewer::Impl::DrawGraphVariableOverlay(
 {
   if(!script)
     return;
-  if(script->instances.empty())
+
+  const int currentGraphId = graphModel.current_graph() ? graphModel.current_graph()->index : -1;
+  if(currentGraphId < 0)
     return;
 
-  const float width = std::min(430.0f, std::max(300.0f, editorSize.x * 0.40f));
-  const float height = std::min(460.0f, std::max(190.0f, editorSize.y * 0.58f));
+  auto active = std::find_if(script->instances.begin(), script->instances.end(),
+      [this, currentGraphId](const auto &instance) {
+        return instance.id == selectedInstanceId &&
+               static_cast<int>(instance.graph) == currentGraphId;
+      });
+  if(active == script->instances.end())
+    active = std::find_if(script->instances.begin(), script->instances.end(),
+        [currentGraphId](const auto &instance) {
+          return static_cast<int>(instance.graph) == currentGraphId;
+        });
+  if(active == script->instances.end())
+    return;
+
+  const float width = std::min(390.0f, std::max(260.0f, editorSize.x * 0.36f));
+  const float height = std::min(310.0f, std::max(150.0f, editorSize.y * 0.42f));
 
   // Use a real sibling ImGui window for the overlay. Moving the cursor inside
   // the graph child with SetCursorScreenPos() marks the child as having an
@@ -763,26 +823,13 @@ void Viewer::Impl::DrawGraphVariableOverlay(
   ImGui::Begin("##graph_variables_overlay", nullptr,
                ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
                ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-  ImGui::TextColored(ImVec4(0.52f, 0.83f, 1.0f, 1.0f), "GRAPH VARIABLES");
+  ImGui::TextColored(ImVec4(0.52f, 0.83f, 1.0f, 1.0f), "CURRENT GRAPH");
   ImGui::SameLine();
-  ImGui::TextDisabled("%zu instances", script->instances.size());
-  ImGui::Separator();
-  for(const auto &instance : script->instances)
-  {
-    ImGui::PushID(static_cast<int>(instance.id));
-    ImGui::Text("Graph 0x%04X  ·  instance %u", instance.graph, instance.id);
-    if(instance.parentInstance)
-    {
-      ImGui::SameLine();
-      ImGui::TextDisabled("parent %u", *instance.parentInstance);
-    }
-    DrawVariableList("Variables", instance.variables, instance.variablesTruncated,
-                     "instance/" + std::to_string(instance.id), changedVariables,
-                     instance.graph, statescript_annotations::VariableScope::Instance,
-                     instance.id);
-    ImGui::Separator();
-    ImGui::PopID();
-  }
+  ImGui::TextDisabled("0x%04X  ·  instance %u", currentGraphId, active->id);
+  DrawVariableList("Graph variables", active->variables, active->variablesTruncated,
+                   "instance/" + std::to_string(active->id), changedVariables,
+                   active->graph, statescript_annotations::VariableScope::Instance,
+                   active->id);
   ImGui::End();
   ImGui::PopStyleColor();
   ImGui::PopStyleVar(2);
@@ -821,17 +868,20 @@ void Viewer::Impl::Draw(const debug_client::PlayerScript *script,
   if(resetRequested)
     RebuildEditor();
 
-  if(ImGui::BeginTable("##viewer_layout", 2,
+  if(ImGui::BeginTable("##viewer_layout", 3,
                        ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV,
                        ImVec2(0, 0)))
   {
     ImGui::TableSetupColumn("Entity variables", ImGuiTableColumnFlags_WidthFixed, 360.0f);
+    ImGui::TableSetupColumn("Graph variables", ImGuiTableColumnFlags_WidthFixed, 390.0f);
     ImGui::TableSetupColumn("Graph", ImGuiTableColumnFlags_WidthStretch);
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
     ImGui::BeginChild("##entity_variables", ImVec2(0, 0));
     DrawEntityVariableColumn(script, changedVariables, observationMode);
     ImGui::EndChild();
+    ImGui::TableNextColumn();
+    DrawAllGraphVariables(script, changedVariables, observationMode);
     ImGui::TableNextColumn();
     ImGui::BeginChild("##graph", ImVec2(0, 0));
     const ImVec2 graphTopLeft = ImGui::GetCursorScreenPos();
