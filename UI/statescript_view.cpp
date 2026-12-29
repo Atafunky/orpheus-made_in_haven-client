@@ -188,25 +188,41 @@ void DrawNodes(ViewState &view, const std::unordered_set<void *> &linkedPins,
                const debug_client::PlayerScript *script, int graphId, bool wrapExpressions,
                const std::unordered_set<std::string> *changedVariables,
                std::unordered_map<std::uint32_t, float> *nodeHeat,
+               std::unordered_map<std::uint32_t, float> *graphHeat,
                std::uint64_t *lastExecutionSequence,
                const statescript_annotations::Store *annotations,
                const std::unordered_map<int, std::vector<std::uint32_t>> *subgraphTargets,
                std::uint32_t *requestedSubgraph)
 {
   util::BlueprintNodeBuilder builder;
-  if(script && nodeHeat && lastExecutionSequence)
+  if(script && lastExecutionSequence)
   {
     for(const auto &event : script->executions)
     {
-      if(event.sequence <= *lastExecutionSequence || static_cast<int>(event.graph) != graphId)
+      if(event.sequence <= *lastExecutionSequence)
         continue;
-      (*nodeHeat)[event.node] = 1.0f;
+      if(graphHeat)
+        (*graphHeat)[event.graph] = 1.0f;
+      if(nodeHeat && static_cast<int>(event.graph) == graphId)
+        (*nodeHeat)[event.node] = 1.0f;
       *lastExecutionSequence = std::max(*lastExecutionSequence, event.sequence);
     }
+  }
+  const float decay = std::exp(-ImGui::GetIO().DeltaTime / 0.42f);
+  if(nodeHeat)
+  {
     for(auto it = nodeHeat->begin(); it != nodeHeat->end(); )
     {
-      it->second *= std::exp(-ImGui::GetIO().DeltaTime / 0.42f);
+      it->second *= decay;
       if(it->second < 0.01f) it = nodeHeat->erase(it); else ++it;
+    }
+  }
+  if(graphHeat)
+  {
+    for(auto it = graphHeat->begin(); it != graphHeat->end(); )
+    {
+      it->second *= decay;
+      if(it->second < 0.01f) it = graphHeat->erase(it); else ++it;
     }
   }
   for(Node &node : view.nodes)

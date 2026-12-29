@@ -16,6 +16,7 @@
 #include <imgui_internal.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
@@ -107,6 +108,7 @@ struct Viewer::Impl
   bool resetRequested = false;
   bool wrapExpressions = false;
   std::unordered_map<std::uint32_t, float> nodeHeat;
+  std::unordered_map<std::uint32_t, float> graphHeat;
   std::uint64_t lastExecutionSequence = 0;
   std::uint64_t inspectedEntity = 0;
   std::uint32_t selectedInstanceId = 0;
@@ -221,6 +223,7 @@ void Viewer::Impl::RebuildEditor()
   contextLinkId = 0;
   view = {};
   linkedPins.clear();
+  nodeHeat.clear();
   const auto *graph = graphModel.current_graph();
   layoutPending = graph != nullptr;
   // Measure nodes, apply group sizes, then fit the final bounds.
@@ -261,10 +264,16 @@ Node *Viewer::Impl::FindStatescriptNodeByInput()
 void Viewer::Impl::DrawToolbar()
 {
   if(const auto *graph = graphModel.current_graph())
-    ImGui::TextDisabled("Graph 0x%04X  |  %d nodes  |  %d links  |  %d sockets  |  %d containers%s",
-                        static_cast<unsigned>(graph->index), static_cast<int>(graph->nodes.size()),
-                        static_cast<int>(graph->links.size()), graph->socketCount,
-                        graph->containerCount, graph->isRoot ? "  |  root" : "");
+  {
+    const auto assetId = 0x0580000000000000ULL |
+                         static_cast<std::uint64_t>(static_cast<unsigned>(graph->index));
+    ImGui::TextDisabled("Graph ID 0x%04X  [0x%016llX]  |  %d nodes  |  %d links  |  %d sockets  |  %d containers%s",
+                        static_cast<unsigned>(graph->index),
+                        static_cast<unsigned long long>(assetId),
+                        static_cast<int>(graph->nodes.size()), static_cast<int>(graph->links.size()),
+                        graph->socketCount, graph->containerCount,
+                        graph->isRoot ? "  |  root" : "");
+  }
   else
     ImGui::TextDisabled("No graph selected");
 
@@ -476,7 +485,10 @@ void Viewer::Impl::DrawAllGraphVariables(
   for(const auto &instance : script->instances)
   {
     ImGui::PushID(static_cast<int>(instance.id));
-    ImGui::Text("Graph 0x%04X  ·  instance %u", instance.graph, instance.id);
+    const auto assetId = 0x0580000000000000ULL |
+                         static_cast<std::uint64_t>(instance.graph);
+    ImGui::Text("Graph 0x%04X  [0x%016llX]  ·  instance %u",
+                instance.graph, static_cast<unsigned long long>(assetId), instance.id);
     if(instance.parentInstance)
     {
       ImGui::SameLine();
@@ -526,10 +538,26 @@ void Viewer::Impl::DrawGraphNavigationColumn(const debug_client::PlayerScript *s
     if(instance.id == selectedInstanceId)
       flags |= ImGuiTreeNodeFlags_Selected;
 
-    char label[128]{};
-    std::snprintf(label, sizeof(label), "Graph 0x%04X  ·  instance %u##outline_%u",
-                  instance.graph, instance.id, instance.id);
+    char label[160]{};
+    const auto assetId = 0x0580000000000000ULL |
+                         static_cast<std::uint64_t>(instance.graph);
+    std::snprintf(label, sizeof(label), "Graph 0x%04X  [0x%016llX]  ·  instance %u##outline_%u",
+                  instance.graph, static_cast<unsigned long long>(assetId), instance.id, instance.id);
+    const auto heat = graphHeat.find(instance.graph);
+    const bool hot = heat != graphHeat.end() && heat->second > 0.01f;
+    if(hot)
+    {
+      const int glow = static_cast<int>(255.0f *
+                                        std::pow(std::clamp(heat->second, 0.0f, 1.0f), 0.72f));
+      const ImVec4 color(1.0f, 0.30f + 0.35f * (1.0f - heat->second), 0.08f,
+                         0.12f + 0.42f * (glow / 255.0f));
+      ImGui::PushStyleColor(ImGuiCol_Header, color);
+      ImGui::PushStyleColor(ImGuiCol_HeaderHovered, color);
+      ImGui::PushStyleColor(ImGuiCol_HeaderActive, color);
+    }
     const bool open = ImGui::TreeNodeEx(label, flags);
+    if(hot)
+      ImGui::PopStyleColor(3);
     if(ImGui::IsItemClicked())
     {
       selectedInstanceId = instance.id;
@@ -659,6 +687,8 @@ void Viewer::Impl::DrawContextMenus()
         {
           annotations.SetNodeName(static_cast<std::uint32_t>(graphModel.current_graph()->index),
                                   static_cast<std::uint32_t>(node->SsItem), nodeAnnotationInput);
+          resetRequested = true;
+          ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
         if(ImGui::Button("Clear") && graphModel.current_graph() && node->SsItem >= 0)
@@ -666,6 +696,8 @@ void Viewer::Impl::DrawContextMenus()
           annotations.SetNodeName(static_cast<std::uint32_t>(graphModel.current_graph()->index),
                                   static_cast<std::uint32_t>(node->SsItem), {});
           nodeAnnotationInput[0] = '\0';
+          resetRequested = true;
+          ImGui::CloseCurrentPopup();
         }
         ImGui::Separator();
         ImGui::Text("Class: %s", node->SsClass.c_str());
@@ -752,7 +784,7 @@ void Viewer::Impl::DrawEditorContent(
     std::uint32_t requestedSubgraph = std::numeric_limits<std::uint32_t>::max();
     statescript_view::DrawNodes(view, linkedPins, script,
                                 graph ? graph->index : -1, wrapExpressions, changedVariables,
-                                &nodeHeat, &lastExecutionSequence, &annotations,
+                                &nodeHeat, &graphHeat, &lastExecutionSequence, &annotations,
                                 &subgraphTargets, &requestedSubgraph);
     statescript_view::DrawGroups(view);
 
@@ -823,6 +855,9 @@ void Viewer::Impl::DrawGraphVariableOverlay(
   ImGui::Begin("##graph_variables_overlay", nullptr,
                ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
                ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+  // The node editor can bring its host window forward after a pan or drag.
+  // Keep this sibling overlay in front without taking keyboard focus.
+  ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
   ImGui::TextColored(ImVec4(0.52f, 0.83f, 1.0f, 1.0f), "CURRENT GRAPH");
   ImGui::SameLine();
   ImGui::TextDisabled("0x%04X  ·  instance %u", currentGraphId, active->id);
@@ -883,6 +918,17 @@ void Viewer::Impl::Draw(const debug_client::PlayerScript *script,
     ImGui::TableNextColumn();
     DrawAllGraphVariables(script, changedVariables, observationMode);
     ImGui::TableNextColumn();
+    if(const auto *graph = graphModel.current_graph())
+    {
+      const auto heat = graphHeat.find(static_cast<std::uint32_t>(graph->index));
+      if(heat != graphHeat.end())
+      {
+        const int glow = static_cast<int>(255.0f *
+                                          std::pow(std::clamp(heat->second, 0.0f, 1.0f), 0.72f));
+        ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg,
+                               IM_COL32(255, 128, 32, 18 + glow / 4));
+      }
+    }
     ImGui::BeginChild("##graph", ImVec2(0, 0));
     const ImVec2 graphTopLeft = ImGui::GetCursorScreenPos();
     const ImVec2 graphSize = ImGui::GetContentRegionAvail();
