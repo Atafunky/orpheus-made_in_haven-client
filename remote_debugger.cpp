@@ -1,6 +1,6 @@
 // Standalone host for the remote debugger UI without a game.
 //
-// This is the debugger_ui_test CMake target. It owns a normal Win32 + D3D11
+// This is the remote_debugger CMake target. It owns a normal Win32 + D3D11
 // window and reuses the same debug client, Match Inspector, StateScript Node
 // Viewer, entity list and XYZ history UI as the injected DLL.
 

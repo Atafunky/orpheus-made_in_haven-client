@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <stdexcept>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -68,34 +69,41 @@ std::filesystem::path ViewerModuleDirectory()
   }
 }
 
-std::string GraphPathFromIni(const std::filesystem::path &iniPath)
+std::filesystem::path EnvironmentPath(const wchar_t *name)
 {
-  std::error_code ec;
-  if(!std::filesystem::is_regular_file(iniPath, ec))
-    return {};
-  try
-  {
-    const auto entries = ini_file::Load(iniPath);
-    const auto configured = ini_file::FindValue(entries, "viewer", "graph_path");
-    if(!configured || configured->empty())
-      return {};
-    std::filesystem::path graphPath(*configured);
-    if(graphPath.is_relative())
-      graphPath = iniPath.parent_path() / graphPath;
-    return graphPath.lexically_normal().string();
-  }
-  catch(const std::exception &)
-  {
-    return {};
-  }
+  const DWORD needed = GetEnvironmentVariableW(name, nullptr, 0);
+  if(needed == 0) return {};
+  std::wstring value(needed, L'\0');
+  const DWORD size = GetEnvironmentVariableW(name, value.data(), needed);
+  if(size == 0 || size >= needed) return {};
+  value.resize(size);
+  return value;
 }
 
-std::string DefaultStatescriptGraphPath()
+statescript::ResourcePaths ViewerResources(const std::filesystem::path &moduleDir)
 {
-  if(const char *overridePath = std::getenv("OV_GAME_GRAPHS"); overridePath && *overridePath)
-    return overridePath;
-  const std::filesystem::path moduleDir = ViewerModuleDirectory();
-  return moduleDir.empty() ? std::string() : GraphPathFromIni(moduleDir / L"injector.ini");
+  auto iniPath = EnvironmentPath(L"OV_LAUNCHER_INI");
+  if(iniPath.empty()) iniPath = ini_file::DefaultPath(moduleDir);
+  std::vector<ini_file::Entry> entries;
+  std::error_code ec;
+  if(std::filesystem::exists(iniPath, ec)) entries = ini_file::Load(iniPath);
+  if(ec) throw std::runtime_error("Unable to access viewer INI: " + ec.message());
+  const auto resolve = [&](const char *key, std::initializer_list<const wchar_t *> overrides) {
+    for(const auto *name : overrides)
+      if(auto path = EnvironmentPath(name); !path.empty()) return path;
+    return ini_file::ResolvePath(iniPath, ini_file::FindValue(entries, "viewer", key).value_or(L""));
+  };
+  statescript::ResourcePaths resources;
+  resources.graph = resolve("graph_path", {L"OV_GAME_GRAPHS"});
+  resources.schema = resolve("stu_types", {L"OV_STU_TYPES", L"OV_TYPES_TXT"});
+  resources.nodeNames = resolve("node_names", {L"OV_NODE_NAMES", L"OV_NODE_NAMES_FILE"});
+  if(resources.nodeNames.empty())
+  {
+    resources.nodeNames = moduleDir / L"data/statescript_node_names.txt";
+    if(!std::filesystem::is_regular_file(resources.nodeNames, ec))
+      resources.nodeNames = moduleDir / L"statescript_node_names.txt";
+  }
+  return resources;
 }
 
 } // namespace
@@ -138,7 +146,6 @@ struct Viewer::Impl
   ed::PinId contextPinId = 0;
   char nodeAnnotationInput[256] = {};
   char variableAnnotationInput[256] = {};
-  statescript_annotations::VariableKey contextVariableKey{};
 
   Node *FindNode(ed::NodeId id);
   Link *FindLink(ed::LinkId id);
@@ -149,8 +156,7 @@ struct Viewer::Impl
   void DrawVariableList(const char *label, const std::vector<debug_client::ScriptVariable> &variables,
                         bool truncated, const std::string &scopeKey,
                         const std::unordered_set<std::string> *changedVariables,
-                        std::uint32_t graphId, statescript_annotations::VariableScope scope,
-                        std::uint32_t instanceId);
+                        std::uint32_t graphId, statescript_annotations::VariableScope scope);
   void DrawEntityVariableColumn(const debug_client::PlayerScript *script,
                                 const std::unordered_set<std::string> *changedVariables,
                                 bool observationMode);
@@ -325,8 +331,7 @@ void Viewer::Impl::DrawVariableList(const char *label,
                                     const std::vector<debug_client::ScriptVariable> &variables,
                                     bool truncated, const std::string &scopeKey,
                                     const std::unordered_set<std::string> *changedVariables,
-                                    std::uint32_t graphId, statescript_annotations::VariableScope scope,
-                                    std::uint32_t instanceId)
+                                    std::uint32_t graphId, statescript_annotations::VariableScope scope)
 {
   ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.74f, 0.82f, 0.92f, 1.0f));
   ImGui::TextUnformatted(label);
@@ -357,7 +362,9 @@ void Viewer::Impl::DrawVariableList(const char *label,
       if(changed)
         ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, IM_COL32(135, 86, 22, 105));
       ImGui::TableNextColumn();
-      const auto *annotation = annotations.VariableName({graphId, scope, instanceId, variable.id});
+      const statescript_annotations::VariableKey key{graphId, scope, variable.id};
+      const auto *annotation = annotations.VariableName(key);
+      ImGui::BeginGroup();
       if(annotation)
       {
         ImGui::PushStyleColor(ImGuiCol_Text, changed ? ImVec4(1.0f, 0.78f, 0.26f, 1.0f)
@@ -373,25 +380,30 @@ void Viewer::Impl::DrawVariableList(const char *label,
         ImGui::Text("0x%08X", variable.id);
         ImGui::PopStyleColor();
       }
+      ImGui::EndGroup();
       if(ImGui::BeginPopupContextItem("##variable_annotation"))
       {
-        contextVariableKey = {graphId, scope, instanceId, variable.id};
-        variableAnnotationInput[0] = '\0';
-        if(annotation) std::snprintf(variableAnnotationInput, sizeof(variableAnnotationInput), "%s", annotation->c_str());
         ImGui::TextUnformatted("Variable annotation");
-        ImGui::SetNextItemWidth(220.0f);
-        ImGui::InputText("##variable_name", variableAnnotationInput, sizeof(variableAnnotationInput));
-        if(ImGui::Button("Save"))
+        // Preserve the edit across frames, including the click that leaves the input.
+        if(ImGui::IsWindowAppearing())
         {
-          annotations.SetVariableName(contextVariableKey, variableAnnotationInput);
-          ImGui::CloseCurrentPopup();
+          std::snprintf(variableAnnotationInput, sizeof(variableAnnotationInput), "%s",
+                        annotation ? annotation->c_str() : "");
+          ImGui::SetKeyboardFocusHere();
         }
+        ImGui::SetNextItemWidth(220.0f);
+        const bool submit = ImGui::InputText("##variable_name", variableAnnotationInput,
+                                            sizeof(variableAnnotationInput), ImGuiInputTextFlags_EnterReturnsTrue);
+        bool saved = false;
+        if(ImGui::Button("Save") || submit)
+          saved = annotations.SetVariableName(key, variableAnnotationInput);
         ImGui::SameLine();
         if(ImGui::Button("Clear"))
-        {
-          annotations.SetVariableName(contextVariableKey, {});
+          saved = annotations.SetVariableName(key, {});
+        if(saved)
           ImGui::CloseCurrentPopup();
-        }
+        else if(!annotations.error().empty())
+          ImGui::TextColored(ImVec4(1.0f, 0.42f, 0.36f, 1.0f), "%s", annotations.error().c_str());
         ImGui::EndPopup();
       }
       ImGui::TableNextColumn();
@@ -457,7 +469,7 @@ void Viewer::Impl::DrawEntityVariableColumn(
   DrawVariableList("Entity variables", script->variables, script->variablesTruncated,
                    "entity", changedVariables,
                    static_cast<std::uint32_t>(graphModel.current_graph() ? graphModel.current_graph()->index : 0),
-                   statescript_annotations::VariableScope::Entity, 0);
+                   statescript_annotations::VariableScope::Entity);
   ImGui::EndChild();
   ImGui::Spacing();
   DrawGraphNavigationColumn(script);
@@ -496,8 +508,7 @@ void Viewer::Impl::DrawAllGraphVariables(
     }
     DrawVariableList("Variables", instance.variables, instance.variablesTruncated,
                      "instance/" + std::to_string(instance.id), changedVariables,
-                     instance.graph, statescript_annotations::VariableScope::Instance,
-                     instance.id);
+                     instance.graph, statescript_annotations::VariableScope::Instance);
     ImGui::Separator();
     ImGui::PopID();
   }
@@ -857,14 +868,14 @@ void Viewer::Impl::DrawGraphVariableOverlay(
                ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
   // The node editor can bring its host window forward after a pan or drag.
   // Keep this sibling overlay in front without taking keyboard focus.
-  ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
+  if(!ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
+    ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
   ImGui::TextColored(ImVec4(0.52f, 0.83f, 1.0f, 1.0f), "CURRENT GRAPH");
   ImGui::SameLine();
   ImGui::TextDisabled("0x%04X  ·  instance %u", currentGraphId, active->id);
   DrawVariableList("Graph variables", active->variables, active->variablesTruncated,
                    "instance/" + std::to_string(active->id), changedVariables,
-                   active->graph, statescript_annotations::VariableScope::Instance,
-                   active->id);
+                   active->graph, statescript_annotations::VariableScope::Instance);
   ImGui::End();
   ImGui::PopStyleColor();
   ImGui::PopStyleVar(2);
@@ -959,8 +970,17 @@ void Viewer::Init()
 {
   EditorScope scope;
   impl_ = std::make_unique<Impl>();
-  impl_->graphModel.Load(DefaultStatescriptGraphPath());
-  impl_->annotations.Load(ViewerModuleDirectory() / L"statescript_annotations.txt");
+  const auto moduleDir = ViewerModuleDirectory();
+  try
+  {
+    impl_->graphModel.Load(ViewerResources(moduleDir));
+  }
+  catch(const std::exception &error)
+  {
+    impl_->graphModel.database().error = error.what();
+  }
+  if(!moduleDir.empty())
+    impl_->annotations.Load(moduleDir / L"statescript_annotations.json");
   impl_->RebuildEditor();
 }
 

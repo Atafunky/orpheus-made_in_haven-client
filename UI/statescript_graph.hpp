@@ -19,7 +19,11 @@
 //   containers - state groups / subgraphs, membership via m_0B1AA8CA.item.
 // =============================================================================
 
+#include "stu/def.h"
+
 #include <cstddef>
+#include <filesystem>
+#include <unordered_map>
 #include <string>
 #include <vector>
 
@@ -100,9 +104,18 @@ struct GraphSpan
   std::size_t end = 0;
 };
 
+struct ResourcePaths
+{
+  std::filesystem::path graph;
+  std::filesystem::path schema;
+  std::filesystem::path nodeNames;
+};
+
 struct Database
 {
-  std::string path;
+  ResourcePaths paths;
+  stu::Schema schema;
+  std::unordered_map<std::string, std::string> nodeNames;
   std::string error;
   bool loaded = false;
   bool schemaLoaded = false;
@@ -124,7 +137,7 @@ struct Database
 // Reads and indexes game_graphs_*.json.gz (gzip or plain JSON). Individual
 // graphs stay unloaded until EnsureGraphLoaded() is called. Returns false and
 // fills out.error on any I/O or top-level parse error.
-bool LoadDatabase(const std::string &path, Database &out);
+bool LoadDatabase(const ResourcePaths &paths, Database &out);
 
 // Parses the graph at database.graphs[arrayIndex] if it has not been loaded
 // yet. Returns false and fills out.error on parse/build failure.

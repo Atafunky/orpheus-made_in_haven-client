@@ -6,6 +6,7 @@
 #define STU_DEF_H
 
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -142,7 +143,7 @@ struct Schema
 // Parse a types.txt document (the text may also be gzip-compressed; zlib's
 // gzopen handles both transparently).
 Schema FromText(std::string_view text);
-Schema FromFile(const std::string &file_path);
+Schema FromFile(const std::filesystem::path &file_path);
 
 } // namespace stu
 

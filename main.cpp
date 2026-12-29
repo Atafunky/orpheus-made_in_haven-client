@@ -58,16 +58,16 @@ struct UniqueHandle {
 };
 
 void PrintUsage(const wchar_t* exe) {
-    const std::string name = injector::ToUtf8(exe ? exe : L"injector.exe");
+    const std::string name = injector::ToUtf8(exe ? exe : L"launcher.exe");
     std::cout
         << "Usage: " << name << " [--config <path>] [--check]\n"
         << "\n"
-        << "No arguments: load injector.ini next to injector.exe, then launch/attach\n"
+        << "No arguments: load launcher.ini next to launcher.exe, then launch/attach\n"
         << "and inject the configured DLLs.\n"
         << "\n"
         << "Options:\n"
         << "  -c, --config <path>  Use a specific INI config file.\n"
-        << "      --check          Parse and validate the config without launching.\n"
+        << "      --check          Validate configuration and binary files without launching.\n"
         << "  -h, --help           Show this help.\n";
 }
 
@@ -92,9 +92,12 @@ void PrintConfig(const injector::Config& config) {
     std::cout << "timeout_ms: " << config.timeoutMs << '\n';
     std::cout << "poll_ms: " << config.pollMs << '\n';
     std::cout << "wait_for_exit: " << (config.waitForExit ? "true" : "false") << '\n';
-    if (!config.graphPath.empty()) {
-        std::cout << "viewer.graph_path: " << injector::ToUtf8(config.graphPath.wstring()) << '\n';
-    }
+    const auto printResource = [](const char* field, const std::filesystem::path& path) {
+        if (!path.empty()) std::cout << field << ": " << injector::ToUtf8(path.wstring()) << '\n';
+    };
+    printResource("viewer.graph_path", config.graphPath);
+    printResource("viewer.stu_types", config.stuTypesPath);
+    printResource("viewer.node_names", config.nodeNamesPath);
     for (size_t i = 0; i < config.dlls.size(); ++i) {
         std::cout << "dll[" << i << "]: " << injector::ToUtf8(config.dlls[i].wstring()) << '\n';
     }
@@ -166,14 +169,16 @@ int wmain(int argc, wchar_t** argv) {
     try {
         if (configPath.empty()) {
             configPath = injector::DefaultConfigPath();
-            if (injector::EnsureDefaultConfig(configPath)) {
-                std::cout << "created default config: "
-                          << injector::ToUtf8(configPath.wstring()) << '\n';
-            }
+        }
+        if (injector::EnsureDefaultConfig(configPath)) {
+            std::cout << "Created config template at " << injector::ToUtf8(configPath.wstring())
+                      << ". Edit it before running the launcher.\n";
+            return 2;
         }
 
         const injector::Config config = injector::LoadConfig(configPath);
         injector::ValidateConfig(config);
+        injector::PreflightImages(config);
         PrintConfig(config);
 
         if (checkOnly) {
@@ -188,19 +193,12 @@ int wmain(int argc, wchar_t** argv) {
 
         if (!config.exe.empty()) {
             PROCESS_INFORMATION pi{};
-            BOOL started = FALSE;
+            bool started = false;
             DWORD startError = ERROR_SUCCESS;
-            if (!config.graphPath.empty()) {
-                ScopedEnvironmentVariable graphPath(L"OV_GAME_GRAPHS", config.graphPath.wstring());
-                started = StartProcess(
-                    config.exe.wstring(), config.args, config.workingDir.wstring(), pi);
-                if (!started)
-                    startError = ::GetLastError();
-            } else {
-                started = StartProcess(
-                    config.exe.wstring(), config.args, config.workingDir.wstring(), pi);
-                if (!started)
-                    startError = ::GetLastError();
+            {
+                ScopedEnvironmentVariable launcherIni(L"OV_LAUNCHER_INI", config.configPath.wstring());
+                started = StartProcess(config.exe.wstring(), config.args, config.workingDir.wstring(), pi);
+                if (!started) startError = ::GetLastError();
             }
             if (!started) {
                 throw std::runtime_error(

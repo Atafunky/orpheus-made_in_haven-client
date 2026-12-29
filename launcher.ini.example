@@ -1,0 +1,36 @@
+# Remote debugger launcher settings (UTF-8).
+# Relative paths start from the directory containing this INI file.
+# Use launcher.exe --config <path> for a different file.
+# Use launcher.exe --check to check files and architecture without launching.
+
+[target]
+# Launch mode: enter the full path to the game executable.
+exe=
+# Optional starting directory and arguments for the game.
+working_dir=
+args=--tank_NoFullScreen=1
+# Attach mode: leave exe and working_dir empty and set exactly one of these.
+# pid=1234
+# process_name=Overwatch.exe
+
+[inject]
+# Repeat dll= for each DLL in load order. Paths may contain spaces.
+# If your server setup needs a relay, supply its actual path here first.
+# dll=owwfd_relay.dll
+# Keep the overlay DLL beside launcher.ini to share these viewer settings.
+dll=d3d11_imgui_hook.dll
+
+[viewer]
+# Optional graph database (gzip or plain JSON). Required to browse graph nodes.
+# graph_path=data/game_graphs_174.json.gz
+# Optional STU schema for decoding graph fields and sockets.
+# stu_types=data/types.txt
+# Optional node label table. Defaults to the bundled table beside the debugger.
+# node_names=data/statescript_node_names.txt
+
+[options]
+# Timeout and polling interval in milliseconds.
+timeout_ms=10000
+poll_ms=50
+# Keep the launcher open until the process it started exits.
+wait_for_exit=true

@@ -17,13 +17,15 @@ namespace stu
 {
 namespace
 {
-bool ReadTextFile(const std::string &path, std::string &out, std::string &error)
+bool ReadTextFile(const std::filesystem::path &path, std::string &out, std::string &error)
 {
   // gzopen transparently reads plain files as well as gzip streams.
-  gzFile file = gzopen(path.c_str(), "rb");
+  const auto u8path = path.u8string();
+  const std::string label(u8path.begin(), u8path.end());
+  gzFile file = gzopen_w(path.c_str(), "rb");
   if(!file)
   {
-    error = "cannot open " + path;
+    error = "cannot open " + label;
     return false;
   }
 
@@ -42,7 +44,7 @@ bool ReadTextFile(const std::string &path, std::string &out, std::string &error)
 
     int zlib_error = 0;
     const char *message = gzerror(file, &zlib_error);
-    error = "failed to read " + path + ": " + (message ? message : "zlib error");
+    error = "failed to read " + label + ": " + (message ? message : "zlib error");
     gzclose(file);
     return false;
   }
@@ -341,7 +343,7 @@ Schema FromText(std::string_view text)
   return schema;
 }
 
-Schema FromFile(const std::string &file_path)
+Schema FromFile(const std::filesystem::path &file_path)
 {
   std::string text;
   std::string error;
@@ -354,7 +356,10 @@ Schema FromFile(const std::string &file_path)
 
   Schema schema = FromText(text);
   if(!schema.error.empty())
-    schema.error = file_path + ": " + schema.error;
+  {
+    const auto path = file_path.u8string();
+    schema.error = std::string(path.begin(), path.end()) + ": " + schema.error;
+  }
   return schema;
 }
 

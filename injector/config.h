@@ -23,9 +23,11 @@ struct Config {
     DWORD pollMs = 50;
     bool waitForExit = true;
     std::filesystem::path graphPath;
+    std::filesystem::path stuTypesPath;
+    std::filesystem::path nodeNamesPath;
 };
 
-// Returns <directory containing the injector executable>/injector.ini.
+// Finds the launcher INI beside the executable.
 std::filesystem::path DefaultConfigPath();
 
 // Parses an INI-style UTF-8 config. Relative paths are resolved against the
@@ -39,6 +41,9 @@ bool EnsureDefaultConfig(const std::filesystem::path& path);
 
 // Checks mode consistency and verifies referenced files/directories exist.
 void ValidateConfig(const Config& config);
+
+// Reads the configured PE files and checks their type and architecture.
+void PreflightImages(const Config& config);
 
 std::string ToUtf8(const std::wstring& value);
 

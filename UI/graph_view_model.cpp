@@ -2,11 +2,12 @@
 
 namespace statescript
 {
-bool GraphViewModel::Load(const std::string &path)
+bool GraphViewModel::Load(const ResourcePaths &paths)
 {
   Database next;
-  if(!LoadDatabase(path, next))
+  if(!LoadDatabase(paths, next))
   {
+    database_.paths = paths;
     database_.error = next.error;
     return false;
   }
@@ -25,9 +26,9 @@ bool GraphViewModel::Load(const std::string &path)
 
 bool GraphViewModel::Reload()
 {
-  if(database_.path.empty())
+  if(database_.paths.graph.empty())
     return false;
-  return Load(database_.path);
+  return Load(database_.paths);
 }
 
 void GraphViewModel::SetDatabase(Database database)

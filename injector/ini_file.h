@@ -8,6 +8,10 @@
 
 namespace ini_file {
 
+// Prefer launcher.ini, with injector.ini as a compatibility fallback.
+std::filesystem::path DefaultPath(const std::filesystem::path& directory);
+std::filesystem::path ResolvePath(const std::filesystem::path& ini, const std::wstring& value);
+
 struct Entry {
     std::string section;
     std::string key;

@@ -11,7 +11,7 @@ namespace statescript
 class GraphViewModel
 {
 public:
-  bool Load(const std::string &path);
+  bool Load(const ResourcePaths &paths);
   bool Reload();
   void SetDatabase(Database database);
 

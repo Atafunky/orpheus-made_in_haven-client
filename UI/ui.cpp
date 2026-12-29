@@ -10,6 +10,7 @@
 
 #include "d3d11hooks.h"
 #include "imgui.h"
+#include "utilities/fonts.hpp"
 
 
 #include <cmath>
@@ -631,9 +632,7 @@ void Init() {
   ImGui::StyleColorsDark();
   ImGui::GetStyle().WindowRounding = 4.0f;
   ImGui::GetStyle().FrameRounding = 3.0f;
-  io.Fonts->AddFontFromFileTTF("C:/Windows/Fonts/msyh.ttc", // 微软雅黑
-                               18.0f, nullptr,
-                               io.Fonts->GetGlyphRangesChineseFull());
+  debugger_fonts::LoadChineseFont(io);
   float xscale;
   xscale = GetWindowScale(d3d11hooks::GetGameWindow())*1.5;
   ImGui::GetIO().FontGlobalScale = xscale;

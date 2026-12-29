@@ -195,12 +195,14 @@ int ParseContainerItem(const std::string &key)
   return static_cast<int>(value);
 }
 
-bool ReadGzipFile(const std::string &path, std::string &out, std::string &error)
+bool ReadGzipFile(const std::filesystem::path &path, std::string &out, std::string &error)
 {
-  gzFile file = gzopen(path.c_str(), "rb");
+  const auto u8path = path.u8string();
+  const std::string label(u8path.begin(), u8path.end());
+  gzFile file = gzopen_w(path.c_str(), "rb");
   if(!file)
   {
-    error = "cannot open " + path;
+    error = "cannot open " + label;
     return false;
   }
 
@@ -219,7 +221,7 @@ bool ReadGzipFile(const std::string &path, std::string &out, std::string &error)
 
     int zlibError = 0;
     const char *message = gzerror(file, &zlibError);
-    error = "failed to read " + path + ": " + (message ? message : "zlib error");
+    error = "failed to read " + label + ": " + (message ? message : "zlib error");
     gzclose(file);
     return false;
   }
@@ -227,61 +229,6 @@ bool ReadGzipFile(const std::string &path, std::string &out, std::string &error)
   gzclose(file);
   return true;
 }
-
-std::string GetEnvironmentString(const char *name)
-{
-#if defined(_MSC_VER)
-  char *value = nullptr;
-  size_t length = 0;
-  std::string result;
-  if(_dupenv_s(&value, &length, name) == 0 && value && *value)
-    result = value;
-  if(value)
-    std::free(value);
-  return result;
-#else
-  const char *value = std::getenv(name);
-  return value && *value ? std::string(value) : std::string();
-#endif
-}
-
-// =============================================================================
-// STU schema (types.txt)
-// =============================================================================
-
-const stu::Schema &SchemaInstance()
-{
-  static const stu::Schema schema = [] {
-    std::vector<std::string> candidates;
-    for(const char *name : {"OV_STU_TYPES", "OV_TYPES_TXT"})
-    {
-      const std::string value = GetEnvironmentString(name);
-      if(!value.empty())
-        candidates.push_back(value);
-    }
-    candidates.push_back(
-        "D:/Games/Overwatch.MULTi.1.74.0.0.104319-DevHackers/ORPHEUS/rust/crates/stu/data/types.txt");
-    candidates.push_back("types.txt");
-    candidates.push_back("stu/types.txt");
-    candidates.push_back("data/types.txt");
-
-    stu::Schema result;
-    for(const std::string &candidate : candidates)
-    {
-      stu::Schema loaded = stu::FromFile(candidate);
-      if(loaded.ok())
-        return loaded;
-      if(result.error.empty() || loaded.error.rfind("cannot open", 0) != std::string::npos)
-        result = std::move(loaded);
-    }
-    return result;
-  }();
-  return schema;
-}
-
-// =============================================================================
-// Node display names (data/statescript_node_names.txt)
-// =============================================================================
 
 std::string TrimWhitespace(const std::string &text)
 {
@@ -308,64 +255,22 @@ bool IsHashClassName(const std::string &className)
   return true;
 }
 
-const std::unordered_map<std::string, std::string> &NodeNameMap()
+std::unordered_map<std::string, std::string> ReadNodeNames(const std::filesystem::path &path)
 {
-  static const std::unordered_map<std::string, std::string> mapping = [] {
-    std::unordered_map<std::string, std::string> result;
-    std::vector<std::string> candidates;
-    for(const char *name : {"OV_NODE_NAMES", "OV_NODE_NAMES_FILE"})
-    {
-      const std::string value = GetEnvironmentString(name);
-      if(!value.empty())
-        candidates.push_back(value);
-    }
-    candidates.push_back("D:/CODE/imgui_overlay/data/statescript_node_names.txt");
-    candidates.push_back("data/statescript_node_names.txt");
-    candidates.push_back("statescript_node_names.txt");
-    candidates.push_back("stu/statescript_node_names.txt");
-
-    for(const std::string &candidate : candidates)
-    {
-      std::ifstream input(candidate, std::ios::binary);
-      if(!input.is_open())
-        continue;
-
-      result.clear();
-      std::string line;
-      while(std::getline(input, line))
-      {
-        if(!line.empty() && line.back() == '\r')
-          line.pop_back();
-        const std::string trimmed = TrimWhitespace(line);
-        if(trimmed.empty() || trimmed[0] == '#')
-          continue;
-
-        size_t separator = trimmed.find('\t');
-        if(separator == std::string::npos)
-          separator = trimmed.find('=');
-        if(separator == std::string::npos)
-          separator = trimmed.find(' ');
-        if(separator == std::string::npos)
-          continue;
-
-        const std::string className = TrimWhitespace(trimmed.substr(0, separator));
-        const std::string kind = TrimWhitespace(trimmed.substr(separator + 1));
-        if(!className.empty() && !kind.empty())
-          result[className] = kind;
-      }
-      if(!result.empty())
-        break;
-    }
-    return result;
-  }();
-  return mapping;
-}
-
-std::string DisplayNameForClass(const std::string &className)
-{
-  const auto &mapping = NodeNameMap();
-  const auto it = mapping.find(className);
-  return it == mapping.end() ? std::string() : it->second;
+  std::unordered_map<std::string, std::string> result;
+  std::ifstream input(path, std::ios::binary);
+  std::string line;
+  while(std::getline(input, line))
+  {
+    const std::string trimmed = TrimWhitespace(line);
+    if(trimmed.empty() || trimmed[0] == '#') continue;
+    const size_t separator = trimmed.find_first_of("\t= ");
+    if(separator == std::string::npos) continue;
+    const std::string className = trimmed.substr(0, separator);
+    const std::string name = TrimWhitespace(trimmed.substr(separator + 1));
+    if(!name.empty()) result[className] = name;
+  }
+  return result;
 }
 
 // =============================================================================
@@ -734,7 +639,8 @@ bool IsKnownInputField(const std::string &rootField)
   return rootField == "m_beginPlug" || rootField == "m_inPlug" || rootField == "m_F198FD3A";
 }
 
-bool BuildGraph(const Json &graphJson, int arrayIndex, Graph &out, std::string &error)
+bool BuildGraph(const Json &graphJson, int arrayIndex, const Database &database,
+                Graph &out, std::string &error)
 {
   if(!graphJson.is_object())
   {
@@ -742,7 +648,7 @@ bool BuildGraph(const Json &graphJson, int arrayIndex, Graph &out, std::string &
     return false;
   }
 
-  const stu::Schema &schema = SchemaInstance();
+  const stu::Schema &schema = database.schema;
   GraphBuild gb;
 
   gb.graph.arrayIndex = arrayIndex;
@@ -767,7 +673,8 @@ bool BuildGraph(const Json &graphJson, int arrayIndex, Graph &out, std::string &
       if(nodeJson.is_object())
       {
         node.node.className = GetString(nodeJson, "class");
-        node.node.displayName = DisplayNameForClass(node.node.className);
+        if(const auto name = database.nodeNames.find(node.node.className); name != database.nodeNames.end())
+          node.node.displayName = name->second;
         node.node.title = node.node.className;
         if(IsHashClassName(node.node.className) && !node.node.displayName.empty())
           node.node.title += " \xC2\xB7 " + node.node.displayName;
@@ -1005,13 +912,19 @@ bool ParseGraphSpan(const std::string &text, const GraphSpan &span, Json &out,
 // Public loader
 // =============================================================================
 
-bool LoadDatabase(const std::string &path, Database &out)
+bool LoadDatabase(const ResourcePaths &paths, Database &out)
 {
   Database database;
-  database.path = path;
+  database.paths = paths;
+  if(paths.graph.empty())
+  {
+    database.error = "Set viewer.graph_path in launcher.ini to browse graph nodes";
+    out = std::move(database);
+    return false;
+  }
 
   std::string text;
-  if(!ReadGzipFile(path, text, database.error))
+  if(!ReadGzipFile(paths.graph, text, database.error))
   {
     out = std::move(database);
     return false;
@@ -1137,9 +1050,18 @@ bool LoadDatabase(const std::string &path, Database &out)
       graph.modeScripts = modes->second;
   }
 
-  const stu::Schema &schema = SchemaInstance();
-  database.schemaLoaded = schema.ok();
-  database.schemaError = schema.error;
+  if(!paths.schema.empty())
+  {
+    database.schema = stu::FromFile(paths.schema);
+    database.schemaLoaded = database.schema.ok();
+    database.schemaError = database.schema.error;
+  }
+  else
+  {
+    database.schema.error = "No STU schema configured";
+    database.schemaError = database.schema.error;
+  }
+  if(!paths.nodeNames.empty()) database.nodeNames = ReadNodeNames(paths.nodeNames);
 
   database.graphCount = static_cast<int>(database.graphs.size());
   database.rootCount = static_cast<int>(rootIds.size());
@@ -1189,7 +1111,7 @@ bool EnsureGraphLoaded(Database &database, int arrayIndex)
   std::vector<std::string> modes = std::move(graph.modeScripts);
   Graph built;
   std::string build_error;
-  if(!BuildGraph(graphJson, arrayIndex, built, build_error))
+  if(!BuildGraph(graphJson, arrayIndex, database, built, build_error))
   {
     graph.error = "failed to build graph " + std::to_string(arrayIndex) + ": " + build_error;
     database.error = graph.error;

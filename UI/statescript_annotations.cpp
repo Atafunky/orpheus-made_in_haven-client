@@ -1,9 +1,15 @@
 #include "UI/statescript_annotations.hpp"
 
+#include <json.hpp>
+
+#include <algorithm>
 #include <charconv>
 #include <fstream>
 #include <sstream>
+#include <stdexcept>
 #include <system_error>
+#include <tuple>
+#include <vector>
 
 namespace statescript_annotations
 {
@@ -12,19 +18,6 @@ namespace
 std::uint64_t NodeKey(std::uint32_t graph, std::uint32_t item)
 {
   return (static_cast<std::uint64_t>(graph) << 32) | item;
-}
-
-std::string HexEncode(const std::string &value)
-{
-  static constexpr char digits[] = "0123456789ABCDEF";
-  std::string out;
-  out.reserve(value.size() * 2);
-  for(unsigned char c : value)
-  {
-    out.push_back(digits[c >> 4]);
-    out.push_back(digits[c & 15]);
-  }
-  return out;
 }
 
 bool HexDecode(const std::string &value, std::string &out)
@@ -47,7 +40,6 @@ std::size_t VariableKeyHash::operator()(const VariableKey &key) const noexcept
 {
   std::size_t value = (static_cast<std::size_t>(key.graph) << 32) ^ key.id;
   value ^= static_cast<std::size_t>(key.scope) * 0x9E3779B9u;
-  value ^= static_cast<std::size_t>(key.instance) * 0x85EBCA6Bu;
   return value;
 }
 
@@ -57,19 +49,64 @@ bool Store::Load(const std::filesystem::path &path)
   nodeNames_.clear();
   variableNames_.clear();
   error_.clear();
-  std::ifstream input(path, std::ios::binary);
-  if(!input)
-  {
-    std::error_code ec;
-    if(!std::filesystem::exists(path, ec) && !ec) return true;
-    error_ = "Unable to read annotation file";
+  writable_ = false;
+  auto fail = [this](const char *message) {
+    nodeNames_.clear();
+    variableNames_.clear();
+    error_ = message;
     return false;
+  };
+  std::error_code ec;
+  if(std::filesystem::exists(path, ec))
+  {
+    try
+    {
+      std::ifstream input(path, std::ios::binary);
+      if(!input) return fail("Unable to read annotation JSON");
+      const auto data = nlohmann::json::parse(input);
+      if(data.at("version") != 1 || !data.at("nodes").is_array() ||
+         !data.at("variables").is_array())
+        return fail("Unsupported annotation JSON format");
+      const auto id = [](const nlohmann::json &entry, const char *field) {
+        const auto &value = entry.at(field);
+        if(!value.is_number_integer() || value < 0 || value > UINT32_MAX)
+          throw std::runtime_error("Invalid annotation ID");
+        return value.get<std::uint32_t>();
+      };
+      for(const auto &entry : data.at("nodes"))
+        nodeNames_.insert_or_assign(NodeKey(id(entry, "graph"), id(entry, "node")),
+                                    entry.at("name").get<std::string>());
+      for(const auto &entry : data.at("variables"))
+      {
+        const auto scope = entry.at("scope").get<std::string>();
+        if(scope != "entity" && scope != "instance")
+          return fail("Invalid annotation variable scope");
+        const VariableKey key{id(entry, "graph"), scope == "entity" ? VariableScope::Entity :
+                              VariableScope::Instance, id(entry, "variable")};
+        variableNames_.insert_or_assign(key, entry.at("name").get<std::string>());
+      }
+    }
+    catch(const std::exception &)
+    {
+      return fail("Invalid annotation JSON. Restore or repair the file before saving.");
+    }
+    writable_ = true;
+    return true;
   }
+  if(ec) return fail("Unable to access annotation JSON");
+  auto legacy = path;
+  legacy.replace_extension(L".txt");
+  if(!std::filesystem::exists(legacy, ec))
+  {
+    if(ec) return fail("Unable to access legacy annotation file");
+    writable_ = true;
+    return true;
+  }
+  std::ifstream input(legacy, std::ios::binary);
+  if(!input) return fail("Unable to read legacy annotation file");
   std::string line;
-  std::size_t lineNumber = 0;
   while(std::getline(input, line))
   {
-    ++lineNumber;
     if(line.empty() || line[0] == '#') continue;
     std::istringstream fields(line);
     char kind = 0;
@@ -89,24 +126,39 @@ bool Store::Load(const std::filesystem::path &path)
       std::string name;
       if(graph <= UINT32_MAX && scope <= 1 && instance <= UINT32_MAX && id <= UINT32_MAX &&
          HexDecode(encoded, name) && !name.empty())
-        variableNames_[VariableKey{graph, static_cast<VariableScope>(scope), instance, id}] = std::move(name);
+      {
+        const VariableKey key{graph, static_cast<VariableScope>(scope), id};
+        // Old files may contain several runtime instances for one graph variable.
+        // Use the first legacy name unless there is an explicit instance-free entry.
+        if(instance == 0) variableNames_.insert_or_assign(key, std::move(name));
+        else variableNames_.try_emplace(key, std::move(name));
+      }
     }
-    (void)lineNumber;
   }
+  if(input.bad()) return fail("Unable to read legacy annotation file");
+  writable_ = true;
   return true;
 }
 
 bool Store::SetNodeName(std::uint32_t graph, std::uint32_t item, std::string name)
 {
   const auto key = NodeKey(graph, item);
-  if(name.empty()) nodeNames_.erase(key); else nodeNames_[key] = std::move(name);
-  return Save();
+  auto previous = nodeNames_.extract(key);
+  if(!name.empty()) nodeNames_.emplace(key, std::move(name));
+  if(Save()) return true;
+  nodeNames_.erase(key);
+  if(!previous.empty()) nodeNames_.insert(std::move(previous));
+  return false;
 }
 
 bool Store::SetVariableName(VariableKey key, std::string name)
 {
-  if(name.empty()) variableNames_.erase(key); else variableNames_[key] = std::move(name);
-  return Save();
+  auto previous = variableNames_.extract(key);
+  if(!name.empty()) variableNames_.emplace(key, std::move(name));
+  if(Save()) return true;
+  variableNames_.erase(key);
+  if(!previous.empty()) variableNames_.insert(std::move(previous));
+  return false;
 }
 
 const std::string *Store::NodeName(std::uint32_t graph, std::uint32_t item) const
@@ -123,28 +175,46 @@ const std::string *Store::VariableName(VariableKey key) const
 
 bool Store::Save()
 {
-  if(path_.empty()) { error_ = "Annotation path is empty"; return false; }
-  const auto temporary = path_.wstring() + L".tmp";
+  if(!writable_)
+  {
+    if(error_.empty()) error_ = "Annotation storage is unavailable";
+    return false;
+  }
+  using Json = nlohmann::json;
+  Json data = {{"version", 1}, {"nodes", Json::array()}, {"variables", Json::array()}};
+  std::vector<std::uint64_t> nodes;
+  for(const auto &[key, name] : nodeNames_) nodes.push_back(key);
+  std::sort(nodes.begin(), nodes.end());
+  for(const auto key : nodes)
+    data["nodes"].push_back({{"graph", static_cast<std::uint32_t>(key >> 32)},
+                             {"node", static_cast<std::uint32_t>(key)}, {"name", nodeNames_.at(key)}});
+  std::vector<VariableKey> variables;
+  for(const auto &[key, name] : variableNames_) variables.push_back(key);
+  std::sort(variables.begin(), variables.end(), [](const auto &a, const auto &b) {
+    return std::tie(a.graph, a.scope, a.id) < std::tie(b.graph, b.scope, b.id);
+  });
+  for(const auto &key : variables)
+    data["variables"].push_back({{"graph", key.graph}, {"variable", key.id},
+                                {"scope", key.scope == VariableScope::Entity ? "entity" : "instance"},
+                                {"name", variableNames_.at(key)}});
+  std::string contents;
+  try { contents = data.dump(2); }
+  catch(const std::exception &) { error_ = "Annotation name must contain valid UTF-8"; return false; }
+  auto temporary = path_;
+  temporary += L".tmp";
   std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
   if(!output) { error_ = "Unable to create annotation file"; return false; }
-  output << "# StateScript annotations v1\n";
-  for(const auto &[key, name] : nodeNames_)
-    output << "N " << std::hex << static_cast<std::uint32_t>(key >> 32) << ' '
-           << static_cast<std::uint32_t>(key) << ' ' << HexEncode(name) << '\n';
-  for(const auto &[key, name] : variableNames_)
-    output << "V " << std::hex << key.graph << ' ' << static_cast<unsigned int>(key.scope) << ' '
-           << key.instance << ' ' << key.id << ' ' << HexEncode(name) << '\n';
+  output << contents << '\n';
   output.close();
   if(!output) { error_ = "Unable to write annotation file"; return false; }
   std::error_code ec;
   std::filesystem::rename(temporary, path_, ec);
   if(ec)
   {
-    std::filesystem::remove(path_, ec);
-    ec.clear();
-    std::filesystem::rename(temporary, path_, ec);
+    error_ = "Unable to replace annotation file: " + ec.message();
+    std::filesystem::remove(temporary, ec);
+    return false;
   }
-  if(ec) { error_ = "Unable to replace annotation file"; return false; }
   error_.clear();
   return true;
 }

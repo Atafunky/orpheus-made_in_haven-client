@@ -110,6 +110,20 @@ std::wstring Unquote(std::wstring value) {
 
 } // namespace
 
+std::filesystem::path DefaultPath(const std::filesystem::path& directory) {
+    const auto preferred = directory / L"launcher.ini";
+    const auto legacy = directory / L"injector.ini";
+    std::error_code ec;
+    if (std::filesystem::exists(preferred, ec) || ec) return preferred;
+    if (std::filesystem::is_regular_file(legacy, ec)) return legacy;
+    return preferred;
+}
+
+std::filesystem::path ResolvePath(const std::filesystem::path& ini, const std::wstring& value) {
+    if (value.empty()) return {};
+    return (ini.parent_path() / std::filesystem::path(value)).lexically_normal();
+}
+
 std::vector<Entry> Load(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
     if (!file) {

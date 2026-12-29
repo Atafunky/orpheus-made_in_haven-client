@@ -1,78 +1,69 @@
-# Build helper for this repository.
-#
-# clang-cl needs the MSVC/SDK environment (INCLUDE/LIB), so this script loads
-# vcvars64.bat and then drives CMake + Ninja. It also uses the CMake/Ninja that
-# ship with Visual Studio, so nothing has to be on PATH.
-#
-# Examples:
-#   pwsh -File scripts/build.ps1 -Configure -Build -Test
-#   pwsh -File scripts/build.ps1 -Build -Target hooks_test
-#   pwsh -File scripts/build.ps1 -Build -Target hooks -Config Release
-
+# Run from an x64 developer shell, or supply a Visual Studio install directory.
 param(
-    [string]$VSInstall = 'D:\Program\VisualStudio',
-    [string]$ClangRoot = 'D:\Program\llvm\clang+llvm-19.1.6-x86_64-pc-windows-msvc',
+    [string]$VSInstall = $env:VSINSTALLDIR,
     [string]$BuildDir = 'build',
-    [string]$Config = 'Debug',
+    [ValidateSet('Debug', 'Release')][string]$Config = 'Release',
     [string]$Target = '',
+    [string]$ProtobufPrefix = '',
+    [string]$ReleaseDir = '',
+    [string]$DeployDir = '',
     [switch]$Configure,
-    [switch]$Build = $true,
     [switch]$Test
 )
 
 $ErrorActionPreference = 'Stop'
-
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$cmake = Join-Path $VSInstall 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
-$ctest = Join-Path $VSInstall 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe'
-$ninja = Join-Path $VSInstall 'Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe'
-$vcvars = Join-Path $VSInstall 'VC\Auxiliary\Build\vcvars64.bat'
-$clangCl = Join-Path $ClangRoot 'bin\clang-cl.exe'
-
-foreach ($tool in @($cmake, $ninja, $vcvars, $clangCl)) {
-    if (-not (Test-Path $tool)) {
-        throw "Required tool not found: $tool"
+if (-not $VSInstall) {
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if (Test-Path -LiteralPath $vswhere) {
+        $VSInstall = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     }
 }
 
-Write-Host "Loading MSVC environment from $vcvars"
-$environment = & cmd.exe /c "`"$vcvars`" >nul 2>&1 && set"
-foreach ($line in $environment) {
-    if ($line -match '^([^=]+)=(.*)$') {
-        Set-Item -Path "env:$($matches[1])" -Value $matches[2]
+$cmake = 'cmake.exe'
+$ctest = 'ctest.exe'
+$ninja = ''
+if ($VSInstall) {
+    $vcvars = Join-Path $VSInstall 'VC/Auxiliary/Build/vcvars64.bat'
+    $quote = [char]34
+    $environment = & cmd.exe /c "$quote$vcvars$quote >nul && set"
+    if ($LASTEXITCODE -ne 0) { throw 'Could not load the MSVC environment' }
+    foreach ($line in $environment) {
+        if ($line -match '^([^=]+)=(.*)$') {
+            Set-Item -Path "env:$($matches[1])" -Value $matches[2]
+        }
     }
+    $tools = Join-Path $VSInstall 'Common7/IDE/CommonExtensions/Microsoft/CMake'
+    $vsCmake = Join-Path $tools 'CMake/bin/cmake.exe'
+    $vsNinja = Join-Path $tools 'Ninja/ninja.exe'
+    if (Test-Path -LiteralPath $vsCmake) {
+        $cmake = $vsCmake
+        $ctest = Join-Path $tools 'CMake/bin/ctest.exe'
+    }
+    if (Test-Path -LiteralPath $vsNinja) { $ninja = $vsNinja.Replace('\', '/') }
 }
 
 Push-Location $repoRoot
 try {
     $cache = Join-Path $BuildDir 'CMakeCache.txt'
-    if ($Configure -or -not (Test-Path $cache)) {
-        Write-Host "Configuring $BuildDir ($Config)"
-        # CMake writes these paths into .cmake files, where backslashes are
-        # escape characters. Forward slashes work everywhere on Windows.
-        $clangClArg = $clangCl.Replace('\', '/')
-        $ninjaArg = $ninja.Replace('\', '/')
-        & $cmake -S . -B $BuildDir -G Ninja `
-            "-DCMAKE_BUILD_TYPE=$Config" `
-            "-DCMAKE_MAKE_PROGRAM=$ninjaArg" `
-            "-DCMAKE_CXX_COMPILER=$clangClArg"
+    if ($Configure -or $ProtobufPrefix -or $ReleaseDir -or $DeployDir -or -not (Test-Path -LiteralPath $cache)) {
+        $arguments = @('-S', '.', '-B', $BuildDir, '-G', 'Ninja', "-DCMAKE_BUILD_TYPE=$Config")
+        if ($ninja) { $arguments += "-DCMAKE_MAKE_PROGRAM=$ninja" }
+        if ($ProtobufPrefix) { $arguments += "-DCMAKE_PREFIX_PATH=$ProtobufPrefix" }
+        if ($ReleaseDir) { $arguments += "-DREMOTE_DEBUGGER_RELEASE_DIR=$ReleaseDir" }
+        if ($DeployDir) { $arguments += "-DREMOTE_DEBUGGER_DEPLOY_DIR=$DeployDir" }
+        & $cmake @arguments
         if ($LASTEXITCODE -ne 0) { throw "CMake configure failed with exit code $LASTEXITCODE" }
     }
-
-    if ($Build) {
-        $arguments = @('-C', $BuildDir)
-        if ($Target) { $arguments += $Target }
-        Write-Host "Building: ninja $($arguments -join ' ')"
-        & $ninja @arguments
-        if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE" }
-    }
-
+    if ($Config -eq 'Release' -and -not $Target -and -not $Test) { $Target = 'package_release' }
+    $arguments = @('--build', $BuildDir, '--parallel', '6')
+    if ($Target) { $arguments += @('--target', $Target) }
+    & $cmake @arguments
+    if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE" }
     if ($Test) {
-        Write-Host "Running tests"
-        & $ctest --test-dir $BuildDir -C $Config --output-on-failure
+        & $ctest --test-dir $BuildDir --output-on-failure
         if ($LASTEXITCODE -ne 0) { throw "Tests failed with exit code $LASTEXITCODE" }
     }
-}
-finally {
+} finally {
     Pop-Location
 }

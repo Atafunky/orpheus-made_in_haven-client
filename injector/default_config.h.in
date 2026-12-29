@@ -1,0 +1,2 @@
+#pragma once
+inline constexpr char kDefaultLauncherConfig[] = R"LAUNCHER_INI(@LAUNCHER_INI_CONTENT@)LAUNCHER_INI";

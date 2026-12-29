@@ -13,7 +13,6 @@ struct VariableKey
 {
   std::uint32_t graph = 0;
   VariableScope scope = VariableScope::Entity;
-  std::uint32_t instance = 0;
   std::uint32_t id = 0;
 
   bool operator==(const VariableKey &) const = default;
@@ -40,5 +39,6 @@ private:
   std::unordered_map<std::uint64_t, std::string> nodeNames_;
   std::unordered_map<VariableKey, std::string, VariableKeyHash> variableNames_;
   std::string error_;
+  bool writable_ = false;
 };
 } // namespace statescript_annotations
