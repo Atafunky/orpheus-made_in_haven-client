@@ -22,7 +22,10 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <array>
+#include <optional>
 #include "position_chart.hpp"
+#include "camera_capture.hpp"
 // =============================================================================
 // ImGui overlay window
 //
@@ -58,6 +61,7 @@ std::uint32_t g_LastPositionTick = 0;
 bool g_XyzChartOpen = false;
 std::uint64_t g_XyzChartEntity = 0;
 position_chart::Chart g_XyzChart;
+
 
   void ClearScriptInspectorState()
   {
@@ -448,6 +452,44 @@ void DrawPlayerScript(const debug_client::PlayerScript &script) {
     if (!instance.parentInstance) DrawScriptInstance(instance, script, 0);
 }
 
+void DrawCameraCapture()
+{
+  static camera_capture::Candidate lastCamera{};
+  static bool hasLastCamera = false;
+
+  ImGui::TextWrapped("Keep position still. Capture once looking down, then look up and capture again.");
+  if (ImGui::Button("1. Capture looking down"))
+    camera_capture::CaptureFirstPose();
+  ImGui::SameLine();
+  if (ImGui::Button("2. Capture looking up"))
+    camera_capture::CaptureSecondPose();
+  ImGui::SameLine();
+  if (ImGui::Button("Clear camera")) {
+    camera_capture::Clear();
+    hasLastCamera = false;
+  }
+  ImGui::TextDisabled("%s", camera_capture::Status().c_str());
+
+  const auto cameras = camera_capture::Snapshot();
+  if (!cameras.empty()) {
+    lastCamera = cameras.front();
+    hasLastCamera = true;
+  }
+  if (!hasLastCamera) {
+    ImGui::TextDisabled("Capture both poses in a 3D scene.");
+    return;
+  }
+
+  ImGui::Text("Block 0x%llX  |  verified copies %u",
+              static_cast<unsigned long long>(lastCamera.block), lastCamera.groupSize);
+  ImGui::Text("Camera transform (world)");
+  for (int row = 0; row < 4; ++row) {
+    const int i = row * 4;
+    ImGui::Text("[ % .3f  % .3f  % .3f  % .3f ]",
+                lastCamera.world[i], lastCamera.world[i + 1],
+                lastCamera.world[i + 2], lastCamera.world[i + 3]);
+  }
+}
 void DrawRemoteDebugger(const overlay_ui::FrameInfo &info,
                         const std::vector<overlay_ui::LogEntry> &log) {
   g_DebugClient.Pump(RecordPositionHistory);
@@ -518,7 +560,7 @@ void DrawRemoteDebugger(const overlay_ui::FrameInfo &info,
     }
   }
   DrawXyzChart();
-  ImGui::SetNextWindowSize(ImVec2(720.0f, 720.0f), ImGuiCond_FirstUseEver);
+  ImGui::SetNextWindowSize(ImVec2(980.0f, 760.0f), ImGuiCond_FirstUseEver);
   ImGui::SetNextWindowPos(ImVec2(40.0f, 40.0f), ImGuiCond_FirstUseEver);
   bool visible = g_Visible;
   ImGui::SetNextWindowBgAlpha(g_ObservationMode ? 0.04f : 1.0f);
@@ -571,6 +613,10 @@ void DrawRemoteDebugger(const overlay_ui::FrameInfo &info,
       } else if (g_DebugClient.connected()) {
         DrawMatches();
       }
+      ImGui::EndTabItem();
+    }
+    if (ImGui::BeginTabItem("Camera Capture")) {
+      DrawCameraCapture();
       ImGui::EndTabItem();
     }
     if (ImGui::BeginTabItem("Hook Diagnostics")) {
@@ -646,6 +692,7 @@ void Init() {
 }
 
 void Shutdown() {
+  camera_capture::Shutdown();
   if (ImGui::GetCurrentContext()) {
     g_Viewer.Shutdown();
     ImGui::DestroyContext();
